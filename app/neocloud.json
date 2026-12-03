@@ -1,8 +1,9 @@
 {
-  "app": "starter",
-  "name": "NeoCloud starter",
-  "version": "0.0.0-dev",
-  "description": "A minimal NeoCloud HTTP application.",
+  "app": "agents",
+  "name": "Agents",
+  "version": "0.1.0-preview.1",
+  "description": "Remote agent registrations. Chat and execution require an operator-approved provider.",
   "entry": "main.luau",
-  "apis": ["neocloud:http"]
+  "apis": ["neocloud:http", "neocloud:sql", "neocloud:env", "lib:url", "lib:unicode", "lib:hash", "lib:hex", "lib:hmac"],
+  "resource_allowlist": ["kv://apps/registry"]
 }

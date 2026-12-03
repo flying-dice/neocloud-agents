@@ -1,0 +1,23 @@
+@media (min-width: 700px) {
+  .admin-workspace, .admin-workspace.detail-open { grid-template-columns: minmax(250px, 285px) minmax(0, 1fr); }
+  .admin-workspace .workspace-content { background: var(--side-ground); }
+  .admin-workspace .workspace-detail { background: var(--page-ground); }
+}
+.agents-list .item-subtitle { line-height: 1.35; }
+.agents-list .agent-row { display: grid; grid-template-columns: minmax(0, 1fr) 44px; align-items: center; }
+.agent-row button.agent-info { background: transparent; color: var(--f7-theme-color); border: 0; height: 44px; }
+.agent-row .agent-info .f7-icons { font-size: 18px; }
+.register-control { display: inline-flex; width: auto; padding: 0 12px; }
+.messagebar .messagebar-area { min-height: 42px; }
+.messagebar .messagebar-area textarea { resize: none; }
+.messagebar .messagebar-inner { padding: 9px 13px; }
+.messagebar .messagebar-send-link { margin-inline: 8px; color: var(--text-muted); opacity: .6; pointer-events: none; }
+.workspace-detail .messagebar { position: static; flex-shrink: 0; --f7-messagebar-bg-color: var(--side-ground); }
+.conversation { background: var(--page-ground); }
+.conversation .detail-inner { max-width: 640px; margin: 0 auto; }
+.conversation .preview-banner { margin-top: 16px; }
+.kind-options .button { justify-content: start; }
+.popup .access-block { margin-block: 5px 18px; max-width: none; }
+.popup .button-pair button { width: auto; padding-inline: 16px; }
+
+.admin-workspace .workspace-side { display: none; }

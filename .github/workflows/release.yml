@@ -17,6 +17,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Verify requirements and browser source
+        run: |
+          python3 -I scripts/check_links.py requirements
+          node --input-type=module --check < app/public/common.js
+          node --input-type=module --check < app/public/app.js
       - name: Test the release packager
         run: python3 -m unittest discover -s tests
       - name: Build the app archive
@@ -56,4 +61,4 @@ jobs:
           fi
           flags=()
           if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
-          gh release create "$tag" "$archive" --verify-tag "${flags[@]}" --title "$tag" --notes "NeoCloud release archive: $(basename "$archive")"
+          gh release create "$tag" "$archive" --verify-tag "${flags[@]}" --title "$tag" --notes "Partial NeoCloud preview. See the README for unavailable host capabilities. Archive: $(basename "$archive")"
