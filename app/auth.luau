@@ -30,8 +30,8 @@ function Auth.check(req)
     return true
 end
 
-function Auth.body(req)
-    if req:length() > 16384 then
+function Auth.body(req, max_bytes)
+    if req:length() > max_bytes then
         return nil, Auth.failure(413, "The request is too large.")
     end
     local ok, payload = pcall(req.json, req)

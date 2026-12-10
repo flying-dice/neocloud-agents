@@ -57,7 +57,9 @@ local function board()
 end
 
 local function save(req, id)
-    local body, failure = Auth.body(req)
+    -- Older registrations may have expanded during percent encoding. A PUT can
+    -- carry that stored address only so the operator can keep it during an edit.
+    local body, failure = Auth.body(req, id and 65536 or 16384)
     if not body then return failure end
     if body:get("kind") ~= "remote" then
         return Auth.failure(422, "Only a remote registration is available on this node.")
@@ -71,7 +73,7 @@ local function save(req, id)
         return Auth.failure(422, "Use a name of 1 to 80 characters.")
     end
     local endpoint = trim(body:get("endpoint"))
-    if endpoint == "" or unicode.grapheme_count(endpoint) > 2000 or not endpoint:match("^wss?://") then
+    if endpoint == "" or not endpoint:match("^wss?://") then
         return Auth.failure(422, "Use a WebSocket address, such as wss://agents.example.test/acp.")
     end
     local info = url.parse(endpoint)
@@ -87,11 +89,22 @@ local function save(req, id)
         return Auth.failure(422, "Use an absolute work folder, such as /.")
     end
 
+    local address_fits = unicode.grapheme_count(endpoint) <= 2000
+        and unicode.grapheme_count(info.href) <= 2000
+    local address_limit = "Use a WebSocket address of at most 2,000 characters after normalisation."
+    if not id and not address_fits then
+        return Auth.failure(422, address_limit)
+    end
+
     local saved_id = id
     if id then
-        local updated = sql.exec("UPDATE agents SET name = $1, endpoint = $2, folder = $3 WHERE id = $4",
-            { name, info.href, folder, id })
-        if updated == 0 then return Auth.failure(404, "There is no such agent.") end
+        local updated = sql.exec([[UPDATE agents SET name = $1, endpoint = $2, folder = $3
+            WHERE id = $4 AND ($5::boolean OR endpoint = $2)]],
+            { name, info.href, folder, id, address_fits })
+        if updated == 0 then
+            if not address_fits then return Auth.failure(422, address_limit) end
+            return Auth.failure(404, "There is no such agent.")
+        end
     else
         local result = sql.query("SELECT register_agent($1::text, $2::text, $3::text) AS id",
             { name, info.href, folder }):get(1)

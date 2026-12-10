@@ -186,10 +186,13 @@ function validate() {
     const value = endpoint.trim();
     let address;
     try { address = new URL(value); } catch { /* The field error below describes invalid URLs. */ }
-    if (!address?.hostname || !/^wss?:\/\//.test(value) || value.length > 2000) {
+    if (!address?.hostname || !/^wss?:\/\//.test(value)) {
       errors.endpoint = 'Use a WebSocket address, such as wss://agents.example.test/acp.';
     } else if (address.username || address.password || /[?#]/.test(value) || /^wss?:\/\/[^/]*@/.test(value)) {
       errors.endpoint = 'Use a public endpoint address without credentials, a query, or a fragment.';
+    } else if (address.href !== initialFields.endpoint
+        && (address.href.length > 2000 || [...graphemes.segment(value)].length > 2000)) {
+      errors.endpoint = 'Use a WebSocket address of at most 2,000 characters after normalisation.';
     }
   }
   if (folder.trim() && !folder.trim().startsWith('/')) errors.folder = 'Use an absolute work folder, such as /.';
