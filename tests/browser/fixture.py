@@ -6,7 +6,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
 from threading import Thread
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 MOUNT = "/apps/agents"
 
@@ -58,6 +58,8 @@ CODE = 'aB1c' * 16
 WRONG_CODE = 'b2' * 32
 SECRET_FRAGMENT = 'synthetic-private-value'
 ENDPOINT = 'wss://example.invalid/' + 'long-segment' * 70 + '/acp'
+UNICODE_ENDPOINT = 'wss://docs.example.test/' + '\u00e9' * 350
+LEGACY_ENDPOINT = 'wss://docs.example.test/' + '%C3%A9' * 350
 PROVIDERS = {
     'remote': {'supported': False, 'reason': 'No operator-approved ACP provider is configured.'},
     'container': {'supported': False, 'reason': 'This node has no isolated container runner for agents.'},
@@ -102,8 +104,12 @@ class Registry:
         address = urlsplit(data['endpoint'])
         if address.username or address.password or address.query or address.fragment:
             return 422, {'error': 'Use a public endpoint address without credentials, a query, or a fragment.'}
-        if address.scheme not in ('ws', 'wss') or not address.hostname or len(data['endpoint']) > 2000:
+        if address.scheme not in ('ws', 'wss') or not address.hostname:
             return 422, {'error': 'Use a WebSocket address with a host.'}
+        canonical = address._replace(path=quote(address.path, safe='/%')).geturl()
+        previous = self.agents.get(agent_id)
+        if len(canonical) > 2000 and (not previous or previous['endpoint'] != data['endpoint']):
+            return 422, {'error': 'Use an address of at most 2,000 characters.'}
         if not 1 <= len(data['name']) <= 80:
             return 422, {'error': 'Use a name of 1 to 80 characters.'}
         if not data['folder'].startswith('/'):
@@ -111,5 +117,5 @@ class Registry:
         if agent_id is None:
             agent_id = self.next_id
             self.next_id += 1
-        self.agents[agent_id] = dict(data, id=agent_id)
+        self.agents[agent_id] = dict(data, id=agent_id, endpoint=canonical)
         return (201 if method == 'POST' else 200), self.agents[agent_id]

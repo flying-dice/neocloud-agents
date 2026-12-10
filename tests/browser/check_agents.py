@@ -6,7 +6,10 @@ import re
 
 from playwright.sync_api import expect, sync_playwright
 
-from fixture import CODE, ENDPOINT, PROVIDERS, SECRET_FRAGMENT, WRONG_CODE, Registry, serve
+from fixture import (
+    CODE, ENDPOINT, LEGACY_ENDPOINT, PROVIDERS, SECRET_FRAGMENT, UNICODE_ENDPOINT, WRONG_CODE,
+    Registry, serve,
+)
 
 
 def control(page, name):
@@ -192,6 +195,35 @@ def refused_draft(page, url, api):
     assert_private(page)
 
 
+def canonical_address_limit(page, url, api):
+    assert len(UNICODE_ENDPOINT) < 2000 < len(LEGACY_ENDPOINT)
+    api.agents[1] = dict(id=1, name='Legacy registration', kind='remote', endpoint=LEGACY_ENDPOINT, folder='/')
+    api.next_id = 2
+    unlock(page, url)
+    registration(page)
+    field(page, 'name', 'Name').fill('Too long after normalization')
+    address = field(page, 'endpoint', 'Address')
+    address.fill(UNICODE_ENDPOINT)
+    expect(page.get_by_role('alert').filter(has_text=re.compile(r'2,?000'))).to_be_visible()
+    expect(control(page, 'save')).to_be_disabled()
+    expect(address).to_have_value(UNICODE_ENDPOINT)
+    assert not any(method == 'POST' for method, *_ in api.requests)
+    assert list(api.agents) == [1]
+    control(page, 'cancel').click()
+    control(page, 'confirm-action').click()
+
+    control(page, 'info-1').click()
+    control(page, 'edit').click()
+    expect(address).to_have_value(LEGACY_ENDPOINT)
+    field(page, 'name', 'Name').fill('Updated legacy registration')
+    field(page, 'folder', 'Work folder').fill('/updated')
+    expect(control(page, 'save')).to_be_enabled()
+    control(page, 'save').click()
+    expect(control(page, 'row-1')).to_contain_text('Updated legacy registration')
+    assert api.agents[1]['endpoint'] == LEGACY_ENDPOINT
+    assert api.agents[1]['folder'] == '/updated'
+
+
 def browse(page, url, api, *, wide, touch, artifacts, label):
     name = 'Synthetic metadata ' + 'W' * 61
     api.agents[1] = dict(id=1, name=name, kind='remote', endpoint=ENDPOINT, folder='/' + 'work' * 180)
@@ -243,6 +275,7 @@ def run(browser, public, artifacts):
     cases = [
         ('unlock-lock', (1032, 1376), 'light', False, unlock_lock),
         ('metadata-crud', (1032, 1376), 'dark', False, manage),
+        ('canonical-address-limit', (1032, 840), 'light', False, canonical_address_limit),
         ('refused-draft', (820, 1180), 'light', False, refused_draft),
         ('ipad-light', (1032, 1376), 'light', True, browse),
         ('wide-keyboard-dark', (700, 840), 'dark', False, browse),

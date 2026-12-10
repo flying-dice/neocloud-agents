@@ -52,3 +52,10 @@ Feature: Manage remote registrations in Fleet
     Then the form stays within the viewport
     When the operator keeps editing and then discards the draft
     Then the endpoint was kept while editing and focus returns to Add Agent after discard
+
+  Scenario: Enforce the limit on the normalized address without trapping legacy metadata
+    Given an existing remote registration has a normalized address longer than 2,000 characters
+    When the operator attempts to register a Unicode address that expands beyond 2,000 characters
+    Then the form refuses it before sending a save request and keeps the draft
+    When the operator edits the legacy name and work folder without changing its address
+    Then those fields save and the stored address is preserved exactly
