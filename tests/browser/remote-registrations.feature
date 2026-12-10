@@ -9,6 +9,12 @@ Feature: Manage remote registrations in Fleet
     When the operator locks and reloads the window
     Then the registry stays closed and the browser has no stored code
 
+  Scenario: Open the registry on the private VOS tailnet
+    Given the deployment uses private-tailnet access
+    When the operator opens Agents
+    Then the saved registry opens without asking for an app token
+    And an unconfigured registry shows the server's reason and a retry action
+
   Scenario: Create, edit and remove a remote registration
     Given the operator has access and can choose the registration type
     Then Container and Program show why they are unavailable

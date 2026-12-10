@@ -98,7 +98,7 @@ function render() {
   workspace.dataset.unlocked = String(Boolean(registry));
   if (!currentAgent()) workspace.dataset.screen = 'list';
   unlock.hidden = Boolean(registry);
-  byId('lock').hidden = !registry;
+  byId('lock').hidden = !registry || !accessCode;
   byId('roster').hidden = !registry;
   list.innerHTML = registry?.agents.map(rosterRow).join('') || '';
   detail.innerHTML = detailView();
@@ -118,9 +118,13 @@ async function load() {
     byId('agents-title').focus();
   } catch (error) {
     if (error.status === 401) {
+      byId('access-title').textContent = 'Unlock Agents';
+      byId('access-fields').hidden = false;
       if (accessCode) byId('access-error').textContent = error.message;
       accessCode = '';
     } else {
+      byId('access-title').textContent = 'Agents unavailable';
+      byId('access-fields').hidden = true;
       byId('access-error').textContent = error.status === 503 ? error.message : 'Could not load the registry. Try again.';
       retry.hidden = false;
     }

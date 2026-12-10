@@ -18,6 +18,19 @@ function Auth.json(status, payload)
 end
 
 function Auth.check(req)
+    if env.get("FLEET_ACCESS_MODE") == "private-tailnet" then
+        local site = req:header("sec-fetch-site")
+        if site and site ~= "" and site ~= "same-origin" and site ~= "none" then
+            return false, Auth.failure(403, "Open Agents on this node.")
+        end
+        if req.method ~= "GET" and req.method ~= "HEAD" then
+            local origin = env.get("FLEET_APP_ORIGIN")
+            if not origin or origin == "" or req:header("origin") ~= origin then
+                return false, Auth.failure(403, "Open Agents on this node to change a registration.")
+            end
+        end
+        return true
+    end
     local digest = env.get("ADMIN_TOKEN_SHA256")
     if type(digest) ~= "string" or #digest ~= 64 or not digest:match("^%x+$") then
         return false, Auth.failure(503, "This deployment is waiting for the operator to configure access.")

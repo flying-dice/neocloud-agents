@@ -73,6 +73,7 @@ class Registry:
         self.requests = []
         self.unexpected = []
         self.refuse_next_save = False
+        self.session_state = None
         self.next_id = 1
 
     def reply(self, method, path, data, authorization):
@@ -87,7 +88,9 @@ class Registry:
         else:
             self.unexpected.append((method, path))
             return 404, {'error': 'There is no such operation.'}
-        if not authorized:
+        if self.session_state == 'unconfigured':
+            return 503, {'error': 'Session service unavailable.'}
+        if not authorized and self.session_state != 'tailnet':
             return 401, {'error': 'Enter the application access code.'}
         if method == 'GET':
             return 200, {'agents': list(self.agents.values()), 'providers': PROVIDERS}

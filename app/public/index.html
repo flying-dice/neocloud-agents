@@ -25,11 +25,13 @@
           </button>
         </header>
         <form id="unlock-form" class="group access" data-testid="agents-access">
-          <h2>Unlock Agents</h2>
+          <h2 id="access-title">Loading Agents</h2>
+          <div id="access-fields" style="display:contents" hidden>
           <p>Enter the application access code from your node operator.</p>
           <label for="access-code">Application access code</label>
           <input id="access-code" data-testid="agents-access-code" type="password" disabled required pattern="[0-9a-fA-F]{64}" autocomplete="off" spellcheck="false" autocapitalize="none">
           <button class="accent-button" type="submit" data-testid="agents-unlock" disabled>Unlock</button>
+          </div>
           <p id="access-error" role="alert" data-testid="agents-access-error"></p>
           <button class="link-button" type="button" data-action="retry" data-testid="agents-retry" hidden>Retry</button>
         </form>
