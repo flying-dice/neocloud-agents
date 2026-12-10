@@ -10,6 +10,7 @@ As a NeoCloud operator, I want to manage my remote agent registrations from the 
 ## Acceptance criteria
 
 - The app opens the registry directly at both `/apps/agents` and `/apps/agents/`. It requires no application credential or deployment setting. When loading fails, the window shows the reason and offers Retry.
+- Loading the registry leaves the Agents heading unfocused. Keyboard navigation shows focus on the controls. A successful retry moves focus from Retry to Add Agent when the user activated Retry with keyboard focus.
 - With access, the approved Agents and Chats hierarchy has two columns from 700 CSS pixels and one pane at a time below. The agent row opens its detail, the info button shows registration details and an edit action, and the compact Agents back button returns to the list.
 - The Chats section shows No Chats. The selected detail identifies the real remote registration and shows why chat is unavailable beside a disabled composer.
 - The type picker explains that the agent type is fixed and shows Remote, Container and Program. Only Remote opens an editor. It stores a name, credential-free WebSocket address and absolute work folder. Rejected saves show the error and retain the draft.
