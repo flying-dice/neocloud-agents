@@ -19,7 +19,7 @@ Grounded in a brief for the current app that came from a read of its code, done 
 
 ## Fleet release scope
 
-The current NeoCloud deployment supports protected remote metadata management and shows provider readiness in the approved Fleet window. [Story 020](stories/020-manage-remote-registrations-in-fleet.md) defines the behavior for this port. The other stories describe the full Agents product.
+The current NeoCloud deployment supports remote metadata management and shows provider readiness in the approved Fleet window. [Story 020](stories/020-manage-remote-registrations-in-fleet.md) defines the behavior for this port. The other stories describe the full Agents product.
 
 ## Stories
 

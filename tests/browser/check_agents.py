@@ -7,7 +7,7 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from fixture import (
-    CODE, ENDPOINT, LEGACY_ENDPOINT, PROVIDERS, SECRET_FRAGMENT, UNICODE_ENDPOINT, WRONG_CODE,
+    ENDPOINT, LEGACY_ENDPOINT, PROVIDERS, SECRET_FRAGMENT, UNICODE_ENDPOINT,
     Registry, serve,
 )
 
@@ -23,7 +23,6 @@ def field(page, key, label):
 
 
 def assert_private(page, *, include_draft=False):
-    assert CODE not in page.content(), 'Access code leaked into rendered HTML'
     if not include_draft:
         assert SECRET_FRAGMENT not in page.content(), 'Credential draft leaked into rendered HTML'
     assert page.evaluate('localStorage.length === 0 && sessionStorage.length === 0')
@@ -37,18 +36,10 @@ def assert_no_overflow(page):
     assert not re.search(r'user-scalable\s*=\s*no|maximum-scale\s*=\s*1(?:\D|$)', viewport, re.I)
 
 
-def unlock(page, url, *, touch=False):
+def open_registry(page, url):
     page.goto(url, wait_until='networkidle')
-    label = control(page, 'access-code')
-    expect(label).to_have_attribute('type', 'password')
-    expect(label).to_have_accessible_name('Application access code')
-    label.fill(CODE)
-    if touch:
-        control(page, 'unlock').tap()
-    else:
-        label.press('Enter')
     expect(control(page, 'add')).to_be_visible()
-    expect(label).not_to_be_visible()
+    expect(page.locator('input[type=password]')).to_have_count(0)
 
 
 def registration(page, *, touch=False):
@@ -71,50 +62,41 @@ def registration(page, *, touch=False):
     expect(field(page, 'name', 'Name')).to_be_visible()
 
 
-def unlock_lock(page, url, api):
+def direct_registry(page, url, api):
     api.agents[1] = dict(id=1, name='Saved inventory', kind='remote', endpoint=ENDPOINT, folder='/')
-    page.goto(url, wait_until='networkidle')
-    access = control(page, 'access-code')
-    expect(access).to_be_visible()
-    expect(control(page, 'row-1')).to_have_count(0)
-    access.fill(WRONG_CODE)
-    access.press('Enter')
-    expect(page.get_by_role('alert').filter(has_text='Enter the application access code.')).to_be_visible()
-    expect(access).to_have_value('')
-    access.fill(CODE)
-    access.press('Enter')
+    open_registry(page, url)
+    expect(control(page, 'row-1')).to_contain_text('Saved inventory')
+    page.reload(wait_until='networkidle')
     expect(control(page, 'row-1')).to_contain_text('Saved inventory')
     assert_private(page)
-    lock = control(page, 'lock')
-    expect(lock).to_have_accessible_name('Lock')
-    lock.click()
-    expect(access).to_be_visible()
-    expect(control(page, 'row-1')).to_have_count(0)
-    assert 'Saved inventory' not in page.content()
-    expect(access).to_have_value('')
-    expect(access).to_be_focused()
-    before_reload = len(api.requests)
-    page.reload(wait_until='networkidle')
-    expect(access).to_be_visible()
-    assert_private(page)
-    assert any(call[-2] for call in api.requests)
-    assert all(not call[-1] for call in api.requests[before_reload:]), 'Reload reused the bearer'
 
 
-def tailnet_registry(page, url, api):
-    api.session_state = 'unconfigured'
+def retry_registry(page, url, api):
+    api.unavailable = True
     page.goto(url)
     expect(control(page, 'retry')).to_be_visible()
-    expect(control(page, 'access-code')).to_be_hidden()
-    api.session_state = 'tailnet'
+    expect(page.get_by_role('alert')).to_contain_text('The registry is unavailable.')
+    expect(page.locator('input[type=password]')).to_have_count(0)
+    api.unavailable = False
     control(page, 'retry').click()
     expect(control(page, 'add')).to_be_visible()
-    expect(control(page, 'lock')).to_be_hidden()
-    assert all(not call[-1] for call in api.requests)
+
+
+def cross_origin_writes(page, url, api):
+    original = dict(id=1, name='Saved inventory', kind='remote', endpoint=ENDPOINT, folder='/')
+    api.agents[1] = original.copy()
+    open_registry(page, url)
+    collection = url.rstrip('/') + '/api/agents'
+    data = dict(kind='remote', name='Foreign change', endpoint=ENDPOINT, folder='/')
+    for method, target in (('POST', collection), ('PUT', collection + '/1'), ('DELETE', collection + '/1')):
+        for headers in ({}, {'X-Agents-Request': 'registry', 'Sec-Fetch-Site': 'cross-site'}):
+            response = page.request.fetch(target, method=method, headers=headers, data=data)
+            assert response.status == 403, (method, headers, response.status)
+    assert api.agents == {1: original}
 
 
 def manage(page, url, api):
-    unlock(page, url)
+    open_registry(page, url)
     expect(control(page, 'no-chats')).to_have_text('No Chats')
     registration(page)
     control(page, 'cancel').click()
@@ -150,7 +132,7 @@ def manage(page, url, api):
     expect(control(page, 'row-1')).to_contain_text('Updated registration')
     assert list(api.agents) == [1]
     assert api.agents[1]['name'] == 'Updated registration'
-    unlock(page, url)
+    open_registry(page, url)
     expect(control(page, 'row-1')).to_contain_text('Updated registration')
     control(page, 'info-1').click()
     control(page, 'edit').click()
@@ -169,7 +151,7 @@ def manage(page, url, api):
 
 
 def refused_draft(page, url, api):
-    unlock(page, url)
+    open_registry(page, url)
     registration(page)
     name = field(page, 'name', 'Name')
     address = field(page, 'endpoint', 'Address')
@@ -211,7 +193,7 @@ def canonical_address_limit(page, url, api):
     assert len(UNICODE_ENDPOINT) < 2000 < len(LEGACY_ENDPOINT)
     api.agents[1] = dict(id=1, name='Legacy registration', kind='remote', endpoint=LEGACY_ENDPOINT, folder='/')
     api.next_id = 2
-    unlock(page, url)
+    open_registry(page, url)
     registration(page)
     field(page, 'name', 'Name').fill('Too long after normalization')
     address = field(page, 'endpoint', 'Address')
@@ -239,7 +221,7 @@ def canonical_address_limit(page, url, api):
 def browse(page, url, api, *, wide, touch, artifacts, label):
     name = 'Synthetic metadata ' + 'W' * 61
     api.agents[1] = dict(id=1, name=name, kind='remote', endpoint=ENDPOINT, folder='/' + 'work' * 180)
-    unlock(page, url, touch=touch)
+    open_registry(page, url)
     expect(control(page, 'no-chats')).to_have_text('No Chats')
     agent = control(page, 'row-1')
     expect(agent).to_have_accessible_name(f'{name}, Remote, {ENDPOINT}')
@@ -285,8 +267,9 @@ def browse(page, url, api, *, wide, touch, artifacts, label):
 
 def run(browser, public, artifacts):
     cases = [
-        ('unlock-lock', (1032, 1376), 'light', False, unlock_lock),
-        ('private-tailnet', (402, 874), 'dark', True, tailnet_registry),
+        ('direct-registry', (1032, 1376), 'light', False, direct_registry),
+        ('retry-registry', (402, 874), 'dark', True, retry_registry),
+        ('cross-origin-writes', (1032, 1376), 'light', False, cross_origin_writes),
         ('metadata-crud', (1032, 1376), 'dark', False, manage),
         ('canonical-address-limit', (1032, 840), 'light', False, canonical_address_limit),
         ('refused-draft', (820, 1180), 'light', False, refused_draft),
@@ -326,7 +309,8 @@ def run(browser, public, artifacts):
                 if check is browse:
                     check(page, url + '/', api, wide=width >= 700, touch=touch, artifacts=artifacts, label=label)
                 else:
-                    check(page, url if check is unlock_lock else url + '/', api)
+                    check(page, url if check is direct_registry else url + '/', api)
+            assert all(call[-1] is None for call in api.requests), 'Browser supplied an app credential'
             assert not (api.unexpected or errors or failed_assets or foreign), (
                 api.unexpected, errors, failed_assets, foreign)
             print(f'PASS {label}')

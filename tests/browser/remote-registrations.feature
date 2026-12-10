@@ -1,19 +1,22 @@
 Feature: Manage remote registrations in Fleet
   As a NeoCloud operator, I want to manage remote registrations and understand which capabilities are available.
 
-  Scenario: Unlock and lock a private registry
-    Given the installed app is open at the slashless mount
-    Then a masked access field hides the saved registry
-    When the operator tries an incorrect code and then the valid code
-    Then the refusal is announced and the valid code opens the registry
-    When the operator locks and reloads the window
-    Then the registry stays closed and the browser has no stored code
+  Scenario: Open and reload the registry directly
+    Given the installed app has existing registrations
+    When the operator opens the slashless mount and reloads
+    Then the saved registry loads without an app access prompt
 
-  Scenario: Open the registry on the private VOS tailnet
-    Given the deployment uses private-tailnet access
+  Scenario: Recover from a registry failure
+    Given the registry cannot load
     When the operator opens Agents
-    Then the saved registry opens without asking for an app token
-    And an unconfigured registry shows the server's reason and a retry action
+    Then the registry shows the server's reason and a retry action
+    When the registry is available and the operator retries
+    Then the registry loads directly
+
+  Scenario: Refuse browser writes from other origins
+    Given an existing registration
+    When a cross-origin page tries to save, update or remove a registration
+    Then the write is refused and the registry is unchanged
 
   Scenario: Create, edit and remove a remote registration
     Given the operator has access and can choose the registration type
@@ -35,7 +38,7 @@ Feature: Manage remote registrations in Fleet
     And discarding creates no registration
 
   Scenario Outline: View the real provider-unavailable state
-    Given the operator unlocks the installed app at <width> CSS pixels in <appearance>
+    Given the operator opens the installed app at <width> CSS pixels in <appearance>
     When the operator opens an agent with <input>
     Then the selected registration shows why chat is unavailable beside a disabled composer
     And the list shows No Chats and the page does not overflow
