@@ -44,3 +44,11 @@ Feature: Manage remote registrations in Fleet
       | 402   | light      | touch    | compact      |
       | 402   | dark       | touch    | compact      |
       | 360   | dark       | touch    | compact      |
+
+  Scenario: Preserve and discard a touch draft at the minimum size
+    Given the operator opens the Remote editor at 360 by 420 CSS pixels using touch
+    Then Save remains unavailable until required fields are filled
+    When the operator enters a long endpoint and work folder
+    Then the form stays within the viewport
+    When the operator keeps editing and then discards the draft
+    Then the endpoint was kept while editing and focus returns to Add Agent after discard

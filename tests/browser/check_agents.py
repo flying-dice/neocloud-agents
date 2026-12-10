@@ -9,20 +9,14 @@ from playwright.sync_api import expect, sync_playwright
 from fixture import CODE, ENDPOINT, PROVIDERS, SECRET_FRAGMENT, WRONG_CODE, Registry, serve
 
 
-def button(scope, name):
-    return scope.get_by_role('button', name=name, exact=isinstance(name, str)).filter(visible=True).first
+def control(page, name):
+    return page.get_by_test_id('agents-' + name)
 
 
-def text(page, content):
-    return page.get_by_text(content, exact=True).filter(visible=True).first
-
-
-def field(page, name):
-    return page.get_by_label(name, exact=True)
-
-
-def row(page, name):
-    return button(page, re.compile(r'^' + re.escape(name) + r'\b'))
+def field(page, key, label):
+    target = control(page, 'field-' + key)
+    expect(target).to_have_accessible_name(label)
+    return target
 
 
 def assert_private(page, *, include_draft=False):
@@ -42,53 +36,60 @@ def assert_no_overflow(page):
 
 def unlock(page, url, *, touch=False):
     page.goto(url, wait_until='networkidle')
-    label = field(page, 'Application access code')
+    label = control(page, 'access-code')
     expect(label).to_have_attribute('type', 'password')
-    label.fill(CODE.upper())
+    expect(label).to_have_accessible_name('Application access code')
+    label.fill(CODE)
     if touch:
-        button(page, 'Unlock').tap()
+        control(page, 'unlock').tap()
     else:
         label.press('Enter')
-    expect(button(page, 'Add Agent')).to_be_visible()
-    expect(label).to_have_count(0)
+    expect(control(page, 'add')).to_be_visible()
+    expect(label).not_to_be_visible()
 
 
 def registration(page, *, touch=False):
-    add = button(page, 'Add Agent')
+    add = control(page, 'add')
+    expect(add).to_have_accessible_name('Add Agent')
     if touch:
         add.tap()
     else:
         add.focus()
         add.press('Enter')
     for kind in ('container', 'program'):
-        expect(text(page, PROVIDERS[kind]['reason'])).to_be_visible()
-    remote = button(page, re.compile(r'^Remote\b'))
+        unavailable = control(page, 'kind-' + kind)
+        expect(unavailable).to_be_disabled()
+        expect(unavailable).to_contain_text(PROVIDERS[kind]['reason'])
+    remote = control(page, 'kind-remote')
     if touch:
         remote.tap()
     else:
         remote.press('Enter')
-    expect(field(page, 'Name')).to_be_visible()
+    expect(field(page, 'name', 'Name')).to_be_visible()
 
 
 def unlock_lock(page, url, api):
     api.agents[1] = dict(id=1, name='Saved inventory', kind='remote', endpoint=ENDPOINT, folder='/')
     page.goto(url, wait_until='networkidle')
-    access = field(page, 'Application access code')
+    access = control(page, 'access-code')
     expect(access).to_be_visible()
-    expect(row(page, 'Saved inventory')).to_have_count(0)
+    expect(control(page, 'row-1')).to_have_count(0)
     access.fill(WRONG_CODE)
     access.press('Enter')
     expect(page.get_by_role('alert').filter(has_text='Enter the application access code.')).to_be_visible()
     expect(access).to_have_value('')
     access.fill(CODE)
     access.press('Enter')
-    expect(row(page, 'Saved inventory')).to_be_visible()
+    expect(control(page, 'row-1')).to_contain_text('Saved inventory')
     assert_private(page)
-    button(page, 'Lock').click()
+    lock = control(page, 'lock')
+    expect(lock).to_have_accessible_name('Lock')
+    lock.click()
     expect(access).to_be_visible()
-    expect(row(page, 'Saved inventory')).to_have_count(0)
+    expect(control(page, 'row-1')).to_have_count(0)
     assert 'Saved inventory' not in page.content()
     expect(access).to_have_value('')
+    expect(access).to_be_focused()
     before_reload = len(api.requests)
     page.reload(wait_until='networkidle')
     expect(access).to_be_visible()
@@ -99,54 +100,71 @@ def unlock_lock(page, url, api):
 
 def manage(page, url, api):
     unlock(page, url)
-    expect(text(page, 'No Chats')).to_be_visible()
+    expect(control(page, 'no-chats')).to_have_text('No Chats')
     registration(page)
-    name, address, folder = (field(page, label) for label in ('Name', 'Address', 'Work folder'))
+    control(page, 'cancel').click()
+    expect(control(page, 'field-name')).not_to_be_visible()
+    expect(control(page, 'add')).to_be_focused()
+    assert not api.agents
+    registration(page)
+    name = field(page, 'name', 'Name')
+    address = field(page, 'endpoint', 'Address')
+    folder = field(page, 'folder', 'Work folder')
     expect(folder).to_have_value('/')
     name.fill('Metadata registration')
     address.fill(ENDPOINT)
     folder.fill('/sandbox')
     assert_no_overflow(page)
-    button(page, 'Save').click()
-    expect(row(page, 'Metadata registration')).to_be_visible()
+    control(page, 'save').click()
+    expect(control(page, 'row-1')).to_contain_text('Metadata registration')
     assert api.agents[1]['endpoint'] == ENDPOINT
-    button(page, 'Info for Metadata registration').click()
-    button(page, 'Edit Agent').click()
+    info = control(page, 'info-1')
+    expect(info).to_have_accessible_name('Info for Metadata registration')
+    info.press('Enter')
+    information = page.get_by_test_id('agents-information')
+    expect(information).to_be_visible()
+    expect(information).to_contain_text('Metadata registration')
+    expect(information).to_contain_text('/sandbox')
+    edit = control(information, 'edit')
+    expect(edit).to_have_accessible_name('Edit Agent')
+    edit.press('Enter')
     expect(address).to_have_value(ENDPOINT)
     expect(folder).to_have_value('/sandbox')
     name.fill('Updated registration')
-    button(page, 'Save').click()
-    expect(row(page, 'Updated registration')).to_be_visible()
+    control(page, 'save').click()
+    expect(control(page, 'row-1')).to_contain_text('Updated registration')
     assert list(api.agents) == [1]
     assert api.agents[1]['name'] == 'Updated registration'
     unlock(page, url)
-    expect(row(page, 'Updated registration')).to_be_visible()
-    button(page, 'Info for Updated registration').click()
-    button(page, 'Edit Agent').click()
-    button(page, 'Remove Agent').click()
-    expect(page.get_by_text(re.compile('Remove.*Updated registration')).filter(visible=True).last).to_be_visible()
-    button(page.get_by_role('dialog').filter(visible=True).last, 'Cancel').click()
+    expect(control(page, 'row-1')).to_contain_text('Updated registration')
+    control(page, 'info-1').click()
+    control(page, 'edit').click()
+    control(page, 'remove').click()
+    expect(control(page, 'confirmation')).to_have_accessible_name(re.compile('Remove.*Updated registration'))
+    expect(control(page, 'keep-editing')).to_have_accessible_name('Cancel')
+    control(page, 'keep-editing').click()
     assert 1 in api.agents
-    button(page, 'Remove Agent').click()
-    confirmation = page.get_by_role('dialog').filter(visible=True).last
-    button(confirmation, re.compile(r'^(Remove(?: Agent)?|OK)$')).click()
-    expect(row(page, 'Updated registration')).to_have_count(0)
+    control(page, 'remove').click()
+    expect(control(page, 'confirm-action')).to_have_accessible_name('Remove Agent')
+    control(page, 'confirm-action').click()
+    expect(control(page, 'row-1')).to_have_count(0)
     assert not api.agents
-    expect(text(page, 'No Chats')).to_be_visible()
+    expect(control(page, 'no-chats')).to_have_text('No Chats')
     assert_private(page)
 
 
 def refused_draft(page, url, api):
     unlock(page, url)
     registration(page)
-    name, address, folder = (field(page, label) for label in ('Name', 'Address', 'Work folder'))
+    name = field(page, 'name', 'Name')
+    address = field(page, 'endpoint', 'Address')
+    folder = field(page, 'folder', 'Work folder')
     name.fill('Keep this draft')
     secret_address = f'wss://user:{SECRET_FRAGMENT}@example.invalid/acp'
     address.fill(secret_address)
     folder.fill('/draft')
-    save = button(page, 'Save')
-    if save.is_enabled():
-        save.click()
+    save = control(page, 'save')
+    expect(save).to_be_disabled()
     expect(page.get_by_role('alert').filter(has_text=re.compile(r'credentials|public endpoint', re.I))).to_be_visible()
     expect(name).to_have_value('Keep this draft')
     expect(address).to_have_value(secret_address)
@@ -161,12 +179,14 @@ def refused_draft(page, url, api):
     expect(address).to_have_value(ENDPOINT)
     expect(folder).to_have_value('/draft')
     page.keyboard.press('Escape')
-    expect(button(page, 'Keep Editing')).to_be_visible()
+    expect(control(page, 'keep-editing')).to_have_accessible_name('Keep Editing')
+    expect(control(page, 'keep-editing')).to_be_visible()
     page.keyboard.press('Escape')
     expect(name).to_have_value('Keep this draft')
     expect(address).to_have_value(ENDPOINT)
-    button(page, 'Cancel').click()
-    button(page, 'Discard Changes').click()
+    control(page, 'cancel').click()
+    expect(control(page, 'confirm-action')).to_have_accessible_name('Discard Changes')
+    control(page, 'confirm-action').click()
     expect(name).not_to_be_visible()
     assert not api.agents
     assert_private(page)
@@ -176,27 +196,45 @@ def browse(page, url, api, *, wide, touch, artifacts, label):
     name = 'Synthetic metadata ' + 'W' * 61
     api.agents[1] = dict(id=1, name=name, kind='remote', endpoint=ENDPOINT, folder='/' + 'work' * 180)
     unlock(page, url, touch=touch)
-    expect(text(page, 'No Chats')).to_be_visible()
-    agent = row(page, name)
-    expect(agent).to_have_accessible_name(re.compile(r'remote', re.I))
+    expect(control(page, 'no-chats')).to_have_text('No Chats')
+    agent = control(page, 'row-1')
+    expect(agent).to_have_accessible_name(f'{name}, Remote, {ENDPOINT}')
     if touch:
         agent.tap()
     else:
         agent.focus()
         page.keyboard.press('Enter')
-    expect(text(page, 'Chat unavailable')).to_be_visible()
-    expect(text(page, PROVIDERS['remote']['reason'])).to_be_visible()
-    expect(page.get_by_role('textbox', name='Message unavailable')).to_be_disabled()
-    expect(button(page, 'Send unavailable')).to_be_disabled()
+    expect(control(page, 'chat-unavailable')).to_have_accessible_name('Chat unavailable')
+    expect(control(page, 'chat-unavailable')).to_contain_text(PROVIDERS['remote']['reason'])
+    expect(control(page, 'message')).to_have_accessible_name('Message unavailable')
+    expect(control(page, 'message')).to_be_disabled()
+    expect(control(page, 'send')).to_have_accessible_name('Send unavailable')
+    expect(control(page, 'send')).to_be_disabled()
     assert agent.is_visible() == wide
     assert_no_overflow(page)
     if artifacts:
         page.screenshot(path=artifacts / f'{label}.png')
     if not wide:
-        button(page, re.compile(r'^(Agents|Back(?: to Agents)?)$')).tap()
+        expect(control(page, 'back')).to_have_accessible_name('Agents')
+        control(page, 'back').tap()
         expect(agent).to_be_visible()
-        expect(text(page, 'Chat unavailable')).not_to_be_visible()
+        expect(control(page, 'chat-unavailable')).not_to_be_visible()
         expect(agent).to_be_focused()
+    if label == 'minimum-dark':
+        registration(page, touch=True)
+        expect(control(page, 'save')).to_be_disabled()
+        field(page, 'name', 'Name').fill('New remote')
+        field(page, 'endpoint', 'Address').fill(ENDPOINT)
+        field(page, 'folder', 'Work folder').fill('/' + 'long-folder' * 90)
+        expect(control(page, 'save')).to_be_enabled()
+        assert_no_overflow(page)
+        control(page, 'cancel').tap()
+        expect(control(page, 'keep-editing')).to_have_accessible_name('Keep Editing')
+        control(page, 'keep-editing').tap()
+        expect(field(page, 'endpoint', 'Address')).to_have_value(ENDPOINT)
+        control(page, 'cancel').tap()
+        control(page, 'confirm-action').tap()
+        expect(control(page, 'add')).to_be_focused()
     assert all(method == 'GET' for method, *_ in api.requests)
     assert_private(page)
 

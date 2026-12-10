@@ -54,7 +54,7 @@ def serve(public_dir, api):
             thread.join()
 
 
-CODE = 'a1' * 32
+CODE = 'aB1c' * 16
 WRONG_CODE = 'b2' * 32
 SECRET_FRAGMENT = 'synthetic-private-value'
 ENDPOINT = 'wss://example.invalid/' + 'long-segment' * 70 + '/acp'
