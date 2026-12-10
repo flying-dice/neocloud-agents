@@ -5,3 +5,7 @@ dist/
 .env
 .env.*
 .DS_Store
+node_modules/
+*.app.ntar
+node_modules/
+*.app.ntar

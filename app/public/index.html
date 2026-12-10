@@ -3,30 +3,71 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; form-action 'self'; object-src 'none'; base-uri 'none'">
+  <meta name="color-scheme" content="light dark">
   <title>Agents</title>
-  <link rel="stylesheet" href="vendor/core/framework7-bundle.min.css">
-  <link rel="stylesheet" href="vendor/icons/css/framework7-icons.css">
-  <link rel="stylesheet" href="base.css">
-  <link rel="stylesheet" href="app.css">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" id="app-styles">
+  <script>
+    if (/^\/apps\/[^/]+$/.test(location.pathname)) {
+      history.replaceState(null, '', location.pathname + '/' + location.search + location.hash);
+    }
+    document.querySelector('#app-styles').href = './app.css';
+  </script>
 </head>
 <body>
-  <div id="app">
-    <div class="panel panel-left panel-cover"><div class="drawer-content"></div></div>
-    <div class="view view-main view-init">
-      <main class="page app-page">
-        <div id="workspace" class="admin-workspace">
-          <aside id="sidebar" class="workspace-side" aria-label="Agents navigation"></aside>
-          <section id="primary" class="workspace-content" aria-label="Agents"></section>
-          <section id="detail" class="workspace-detail" aria-label="Agents details"></section>
+  <ui-window draws-system-chrome="false" tint-color="var(--accent)">
+    <div id="workspace" class="workspace" data-testid="agents-workspace">
+      <aside class="sidebar" aria-labelledby="agents-title" data-testid="agents-sidebar">
+        <header class="sidebar-header">
+          <h1 id="agents-title" tabindex="-1">Agents</h1>
+          <button class="icon-button" type="button" id="lock" data-action="lock" aria-label="Lock" data-testid="agents-lock" hidden>
+            <ui-image-view image="lock-simple" aria-hidden="true"></ui-image-view>
+          </button>
+        </header>
+        <form id="unlock-form" class="group access" data-testid="agents-access">
+          <h2>Unlock Agents</h2>
+          <p>Enter the application access code from your node operator.</p>
+          <label for="access-code">Application access code</label>
+          <input id="access-code" data-testid="agents-access-code" type="password" disabled required pattern="[0-9a-fA-F]{64}" autocomplete="off" spellcheck="false" autocapitalize="none">
+          <button class="accent-button" type="submit" data-testid="agents-unlock" disabled>Unlock</button>
+          <p id="access-error" role="alert" data-testid="agents-access-error"></p>
+          <button class="link-button" type="button" data-action="retry" data-testid="agents-retry" hidden>Retry</button>
+        </form>
+        <div id="roster" hidden>
+          <ul id="agent-list" aria-label="Registered agents" data-testid="agents-list"></ul>
+          <button class="add-agent link-button" type="button" data-action="add" data-testid="agents-add">
+            <ui-image-view image="plus-circle" aria-hidden="true"></ui-image-view> Add Agent
+          </button>
+          <section class="chat-list" aria-labelledby="chats-title">
+            <h2 id="chats-title">Chats</h2>
+            <p data-testid="agents-no-chats">No Chats</p>
+          </section>
         </div>
-      </main>
+      </aside>
+      <main id="detail" class="detail" aria-label="Agent detail" data-testid="agents-detail"></main>
     </div>
-    <div id="edit-popup" class="popup" aria-label="Agents form"><div class="view"><div class="page" id="edit-form"></div></div></div>
-    <div id="feedback" class="sr-only" role="status" aria-live="polite"></div>
-  </div>
-  <script src="vendor/core/framework7-bundle.min.js"></script>
-  <script src="app.js" type="module"></script>
+
+    <dialog id="editor" aria-labelledby="editor-title" data-testid="agents-editor">
+      <header class="sheet-header">
+        <button type="button" class="link-button" data-action="cancel" data-testid="agents-cancel">Cancel</button>
+        <h2 id="editor-title" tabindex="-1"></h2>
+        <button class="link-button" id="save" type="submit" form="registration-form" data-testid="agents-save" hidden>Save</button>
+      </header>
+      <div class="sheet-body" id="editor-body"></div>
+    </dialog>
+
+    <dialog id="confirmation" aria-labelledby="confirmation-title" aria-describedby="confirmation-copy" data-testid="agents-confirmation">
+      <h2 id="confirmation-title"></h2>
+      <p id="confirmation-copy"></p>
+      <div class="confirmation-actions">
+        <button type="button" class="link-button" id="keep" data-action="keep" data-testid="agents-keep-editing"></button>
+        <button type="button" class="link-button danger" id="confirm" data-action="confirm" data-testid="agents-confirm-action"></button>
+      </div>
+    </dialog>
+
+    <div id="information" popover aria-labelledby="information-title" data-testid="agents-information"></div>
+    <div class="visually-hidden" id="announcement" role="status"></div>
+  </ui-window>
+  <script>import('./app.js');</script>
 </body>
 </html>
