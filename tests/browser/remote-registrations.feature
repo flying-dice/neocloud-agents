@@ -5,6 +5,9 @@ Feature: Manage remote registrations in Fleet
     Given the installed app has existing registrations
     When the operator opens the slashless mount and reloads
     Then the saved registry loads without an app access prompt
+    And the Agents heading has no focus ring
+    When the operator focuses the first agent control by keyboard
+    Then the control shows visible focus
 
   Scenario: Recover from a registry failure
     Given the registry cannot load
@@ -12,6 +15,7 @@ Feature: Manage remote registrations in Fleet
     Then the registry shows the server's reason and a retry action
     When the registry is available and the operator retries
     Then the registry loads directly
+    And keyboard focus moves from Retry to Add Agent
 
   Scenario: Refuse browser writes from other origins
     Given an existing registration

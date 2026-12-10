@@ -103,19 +103,21 @@ function render() {
 async function load() {
   if (loading) return;
   loading = true;
-  retry.hidden = true;
+  retry.setAttribute('aria-disabled', 'true');
   byId('registry-status-title').textContent = 'Loading Agents';
   byId('registry-error').textContent = '';
   try {
     registry = await api('agents');
     if (!currentAgent()) selected = undefined;
+    const moveFocus = document.activeElement === retry;
     render();
-    byId('agents-title').focus();
+    if (moveFocus) action('add').focus();
   } catch (error) {
     byId('registry-status-title').textContent = 'Agents unavailable';
     byId('registry-error').textContent = error.status === 503 ? error.message : 'Could not load the registry. Try again.';
     retry.hidden = false;
   } finally {
+    retry.removeAttribute('aria-disabled');
     loading = false;
   }
 }

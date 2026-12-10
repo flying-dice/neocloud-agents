@@ -40,6 +40,7 @@ def open_registry(page, url):
     page.goto(url, wait_until='networkidle')
     expect(control(page, 'add')).to_be_visible()
     expect(page.locator('input[type=password]')).to_have_count(0)
+    expect(page.get_by_role('heading', name='Agents', exact=True)).not_to_be_focused()
 
 
 def registration(page, *, touch=False):
@@ -66,6 +67,9 @@ def direct_registry(page, url, api):
     api.agents[1] = dict(id=1, name='Saved inventory', kind='remote', endpoint=ENDPOINT, folder='/')
     open_registry(page, url)
     expect(control(page, 'row-1')).to_contain_text('Saved inventory')
+    # The macOS WebKit runner's Tab preference can skip buttons. Enter the same keyboard focus state directly.
+    control(page, 'row-1').focus()
+    expect(control(page, 'row-1')).to_have_css('outline-style', 'solid')
     page.reload(wait_until='networkidle')
     expect(control(page, 'row-1')).to_contain_text('Saved inventory')
     assert_private(page)
@@ -78,8 +82,10 @@ def retry_registry(page, url, api):
     expect(page.get_by_role('alert')).to_contain_text('The registry is unavailable.')
     expect(page.locator('input[type=password]')).to_have_count(0)
     api.unavailable = False
-    control(page, 'retry').click()
+    control(page, 'retry').focus()
+    page.keyboard.press('Enter')
     expect(control(page, 'add')).to_be_visible()
+    expect(control(page, 'add')).to_be_focused()
 
 
 def cross_origin_writes(page, url, api):
