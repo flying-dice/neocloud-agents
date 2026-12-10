@@ -17,6 +17,10 @@ An agent is something that speaks ACP. There are three kinds: **remote** (alread
 
 Grounded in a brief for the current app that came from a read of its code, done for this vault. The vault describes the intended product, so where it differs from the shipped app that is not a defect; the questionable differences are Open questions below. No user research was done.
 
+## Fleet release scope
+
+The current NeoCloud deployment supports protected remote metadata management and shows provider readiness in the approved Fleet window. [Story 020](stories/020-manage-remote-registrations-in-fleet.md) defines the behavior for this port. The other stories describe the full Agents product.
+
 ## Stories
 
 - [Browse agents and chats](stories/001-browse-agents-and-chats.md)
@@ -38,6 +42,8 @@ Grounded in a brief for the current app that came from a read of its code, done 
 - [Use agents when Docker is not available](stories/017-use-agents-when-docker-is-down.md)
 - [Recover from a failure](stories/018-recover-from-a-failure.md)
 - [Organise chats](stories/019-organise-chats.md)
+
+- [Manage remote registrations in Fleet](stories/020-manage-remote-registrations-in-fleet.md)
 
 ## Designs
 

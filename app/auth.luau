@@ -1,9 +1,9 @@
 -- The app routes sit outside NeoCloud's control API authentication.
 -- Store only the SHA-256 digest of a random application bearer, never the bearer itself.
 local env = require("neocloud:env")
-local hash = require("lib:hash")
-local hex = require("lib:hex")
-local hmac = require("lib:hmac")
+local hash = require("@neoc/hash")
+local hex = require("@neoc/hex")
+local hmac = require("@neoc/hmac")
 local http = require("neocloud:http")
 
 local Auth = {}

@@ -18,7 +18,7 @@ def bundle_files(source: Path):
     """Select Luau modules and public assets. Leave local and hidden files out."""
     for path in sorted(source.rglob("*")):
         relative = path.relative_to(source)
-        if any(part.startswith(".") for part in relative.parts):
+        if relative.as_posix() == "loom.config.luau" or any(part.startswith(".") for part in relative.parts):
             continue
         if path.is_symlink():
             raise ValueError(f"symlinks are unsupported in app packages: {relative}")

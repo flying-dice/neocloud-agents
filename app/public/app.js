@@ -1,196 +1,382 @@
-import { app, api, action, barButton, escape, icon, notify, paneBar, setAccessCode }
-  from './common.js';
+import './uikit.js';
 
-const workspace = document.querySelector('#workspace');
-const primary = document.querySelector('#primary');
-const detail = document.querySelector('#detail');
-const popupPage = document.querySelector('#edit-form');
-const popup = app.popup.create({ el: '#edit-popup' });
-const feedback = document.querySelector('#feedback');
-const unavailable = 'No operator-approved ACP provider is configured.';
-let data;
+const byId = id => document.getElementById(id);
+const workspace = byId('workspace');
+const list = byId('agent-list');
+const detail = byId('detail');
+const unlock = byId('unlock-form');
+const code = byId('access-code');
+const retry = unlock.querySelector('[data-action="retry"]');
+const editor = byId('editor');
+const editorTitle = byId('editor-title');
+const editorBody = byId('editor-body');
+const save = byId('save');
+const confirmation = byId('confirmation');
+const information = byId('information');
+const compact = matchMedia('(width < 700px)');
+const graphemes = new Intl.Segmenter();
+let accessCode = '';
+let registry;
 let selected;
-let busy = false;
-let accessError = '';
-let formPending = false;
+let editorOrigin;
+let registration;
+let initialFields;
+let activeConfirmation;
+let informationTrigger;
+let pending = false;
+let loading = false;
 
-function announce(message) { feedback.textContent = message; }
-function selectedAgent() { return data?.agents.find(agent => agent.id === selected); }
+const escape = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+})[char]);
+const icon = name => `<ui-image-view image="${name}" aria-hidden="true"></ui-image-view>`;
+const action = name => document.querySelector(`[data-action="${name}"]`);
+const agentButton = id => list.querySelector(`[data-agent="${id}"]`);
+const currentAgent = () => registry?.agents.find(agent => agent.id === selected);
+const announce = message => { byId('announcement').textContent = message; };
 
-function accessView() {
-  return `<div class="workspace-inner"><h1 class="view-title">Agents</h1><form class="access-block" id="unlock-form">
-    <p>Unlock the agent registrations on this deployment.</p>
-    <label for="access-code">Application access code</label>
-    <input id="access-code" type="password" required pattern="[0-9a-fA-F]{64}" autocomplete="off" spellcheck="false">
-    <button type="submit" class="button button-fill"${busy ? ' disabled' : ''}>Unlock</button>
-    <p class="access-error" role="alert">${escape(accessError)}</p>
-  </form></div>`;
+async function api(path, options = {}) {
+  const headers = new Headers();
+  if (accessCode) headers.set('Authorization', 'Bearer ' + accessCode);
+  if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+  const response = await fetch(new URL('api/' + path, document.baseURI), {
+    ...options, headers, cache: 'no-store', redirect: 'error',
+  });
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(new Error(data.error || 'The request failed.'), { status: response.status });
+  return data;
 }
 
-function rosterView() {
-  if (!data) return paneBar('') + '<div class="admin-content">' + accessView() + '</div>';
-  const roster = data.agents.map(agent => `<li class="agent-row">
-    <button class="list-button-reset record-choice" type="button" data-agent="${agent.id}"
-      ${selected === agent.id ? 'aria-current="true"' : ''}>
-      <span class="item-content"><span class="item-media"><span class="admin-icon">${icon('dns')}</span></span>
-      <span class="item-inner"><span><span class="item-title">${escape(agent.name)}</span>
-      <span class="item-subtitle">${escape(agent.endpoint)}</span></span></span></span>
+function iconButton(label, glyph, attributes, id) {
+  return `<button class="icon-button" type="button" aria-label="${escape(label)}" data-testid="${id}" ${attributes}>${icon(glyph)}</button>`;
+}
+
+function middle(value) {
+  const parts = Array.from(value);
+  const split = Math.ceil(parts.length / 2);
+  return `<span class="middle" aria-hidden="true"><span>${escape(parts.slice(0, split).join(''))}</span><span><bdi>${escape(parts.slice(split).join(''))}</bdi></span></span>`;
+}
+
+function rosterRow(agent) {
+  const id = agent.id;
+  return `<li class="agent-row" data-selected="${selected === id}">
+    <button type="button" class="agent-choice" data-agent="${id}" data-testid="agents-row-${id}"
+      aria-label="${escape(agent.name + ', Remote, ' + agent.endpoint)}"${selected === id ? ' aria-current="true"' : ''}>
+      <span class="badge blue">${icon('globe')}</span>
+      <span class="row-copy"><strong>${escape(agent.name)}</strong>${middle(agent.endpoint)}</span>
     </button>
-    <button class="agent-info" type="button" aria-label="Edit ${escape(agent.name)}" data-edit="${agent.id}">${icon('help')}</button></li>`).join('');
-  return paneBar('', '', barButton('Add Agent', 'add', 'data-action="add"'))
-    + `<div class="admin-content"><div class="workspace-inner"><h1 class="view-title">Agents</h1>
-      <div class="list media-list admin-list agents-list"><ul>${roster}</ul></div>
-      <button class="button button-tinted register-control" data-action="add" type="button">${icon('add')} Add Agent</button>
-      <h2 class="side-section">Chats</h2><div class="block inline-query">No Chats</div>
-    </div></div>`;
+    ${iconButton('Info for ' + agent.name, 'info', `data-info="${id}" aria-haspopup="dialog" aria-expanded="false"`, 'agents-info-' + id)}
+  </li>`;
 }
 
-function conversationView() {
-  const agent = selectedAgent();
-  const back = '<span class="detail-back">' + barButton('Agents', 'back', 'data-action="back"') + '</span>';
+function detailView() {
+  const agent = currentAgent();
   if (!agent) {
-    return paneBar('', back) + `<div class="admin-content conversation"><section class="notice-state">
-      <span class="admin-icon hero-icon">${icon('agent')}</span><h2>No Chat Open</h2>
-      <p>${data?.agents.length ? 'Choose an agent to see its registration.' : 'Register a remote agent to get started.'}</p></section></div>`;
+    return registry ? `<div class="empty" data-testid="agents-empty">
+      <span class="badge">${icon('cube')}</span><h2>No Chat Open</h2>
+      <p>${registry.agents.length ? 'Choose an agent from the list.' : 'Add a remote agent to get started.'}</p>
+    </div>` : '';
   }
-  const reason = data.providers.remote.reason || unavailable;
-  return paneBar(agent.name, back, barButton('Edit Agent', 'edit', 'data-edit="' + agent.id + '"'))
-    + `<div class="admin-content conversation"><div class="detail-inner">
-      <div class="admin-icon hero-icon">${icon('agent')}</div>
-      <h2 class="detail-title">${escape(agent.name)}</h2><p class="subtext">Remote agent</p>
-      <div class="preview-banner">${icon('help')}<div><strong>Chat unavailable</strong>${escape(reason)}</div></div>
-      <div class="card fields-card"><div class="card-content card-content-padding">
-        <div class="field-row"><div><div class="field-label">Address</div><p class="field-value mono">${escape(agent.endpoint)}</p></div></div>
-        <div class="field-row"><div><div class="field-label">Work folder</div><p class="field-value mono">${escape(agent.folder)}</p></div></div>
-      </div></div></div></div>
-      <div class="toolbar messagebar"><div class="toolbar-inner messagebar-inner">
-      <div class="messagebar-area"><textarea aria-label="Message unavailable" disabled placeholder="Chat unavailable"></textarea></div>
-      <button disabled class="link messagebar-send-link" aria-label="Send unavailable" type="button">${icon('arrow_up')}</button>
-      </div></div>`;
+  return `<header class="detail-header">
+    ${iconButton('Agents', 'caret-left', 'data-action="back"', 'agents-back')}
+    <h2 id="detail-title" tabindex="-1">${escape(agent.name)}</h2>
+    ${iconButton('Info for selected agent', 'info', `data-info="${agent.id}" aria-haspopup="dialog" aria-expanded="false"`, 'agents-detail-info')}
+    </header>
+    <div class="detail-content">
+      <div class="agent-identity"><span class="badge">${icon('cube')}</span><div><strong>${escape(agent.name)}</strong><span>Remote agent</span></div></div>
+      <section class="group availability" aria-labelledby="availability-title" data-testid="agents-chat-unavailable">
+        ${icon('info')}<div><h3 id="availability-title">Chat unavailable</h3><p>${escape(registry.providers.remote.reason)}</p></div>
+      </section>
+    </div>
+    <div class="composer" data-testid="agents-composer">
+      <textarea rows="1" disabled aria-label="Message unavailable" placeholder="Chat unavailable" data-testid="agents-message"></textarea>
+      <button class="icon-button" type="button" disabled aria-label="Send unavailable" data-testid="agents-send">${icon('arrow-up')}</button>
+    </div>`;
 }
 
 function render() {
-  workspace.classList.toggle('detail-open', selectedAgent() != null);
-  primary.innerHTML = rosterView();
-  detail.innerHTML = conversationView();
+  workspace.dataset.unlocked = String(Boolean(registry));
+  if (!currentAgent()) workspace.dataset.screen = 'list';
+  unlock.hidden = Boolean(registry);
+  byId('lock').hidden = !registry;
+  byId('roster').hidden = !registry;
+  list.innerHTML = registry?.agents.map(rosterRow).join('') || '';
+  detail.innerHTML = detailView();
 }
 
 async function load() {
+  if (loading) return;
+  loading = true;
+  const submit = unlock.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  retry.hidden = true;
+  byId('access-error').textContent = '';
   try {
-    data = await api('agents');
-    accessError = '';
-    if (!selectedAgent()) selected = undefined;
+    registry = await api('agents');
+    if (!currentAgent()) selected = undefined;
+    render();
+    byId('agents-title').focus();
   } catch (error) {
-    data = undefined;
-    selected = undefined;
-    accessError = error.message;
+    if (error.status === 401) {
+      if (accessCode) byId('access-error').textContent = error.message;
+      accessCode = '';
+    } else {
+      byId('access-error').textContent = error.status === 503 ? error.message : 'Could not load the registry. Try again.';
+      retry.hidden = false;
+    }
+  } finally {
+    loading = false;
+    submit.disabled = false;
+    code.disabled = false;
   }
-  render();
 }
 
-function typePopup() {
-  popupPage.innerHTML = paneBar('Add Agent', barButton('Cancel', 'close', 'data-action="cancel"')) + `
-    <section class="page-content"><div class="workspace-inner"><h2 class="view-title">Choose type</h2>
-      <p class="subtext">The agent type stays the same after you add it.</p>
-      <div class="list list-strong list-inset kind-options"><ul>
-        <li><button class="list-button-reset" type="button" data-action="remote-form"><span class="item-content">
-          <span class="item-media">${icon('dns')}</span><span class="item-inner"><span class="item-title">Remote</span>
-          <span class="item-subtitle">Register a running agent’s WebSocket address.</span></span></span></button></li>
-        <li><span class="item-content" aria-disabled="true"><span class="item-media">${icon('agent')}</span>
-          <span class="item-inner"><span class="item-title">Container</span><span class="item-subtitle">${escape(data.providers.container.reason)}</span></span></span></li>
-        <li><span class="item-content" aria-disabled="true"><span class="item-media">${icon('folder')}</span>
-          <span class="item-inner"><span class="item-title">Program</span><span class="item-subtitle">${escape(data.providers.program.reason)}</span></span></span></li>
-      </ul></div>
-    </div></section>`;
-  popup.open();
+function showInformation(trigger) {
+  const agent = registry.agents.find(entry => entry.id === Number(trigger.dataset.info));
+  information.innerHTML = `<h2 id="information-title" title="${escape(agent.name)}">${escape(agent.name)}</h2>
+    <dl><div><dt>Type</dt><dd>Remote</dd></div>
+    <div><dt>Address</dt><dd title="${escape(agent.endpoint)}"><span class="visually-hidden">${escape(agent.endpoint)}</span>${middle(agent.endpoint)}</dd></div>
+    <div><dt>Work folder</dt><dd title="${escape(agent.folder)}"><span class="visually-hidden">${escape(agent.folder)}</span>${middle(agent.folder)}</dd></div>
+    <div><dt>Chats</dt><dd>0</dd></div></dl>
+    <button class="link-button" type="button" data-edit="${agent.id}" data-testid="agents-edit">Edit Agent</button>`;
+  information.setAttribute('role', 'dialog');
+  information.showPopover({ source: trigger });
+  const bounds = trigger.getBoundingClientRect();
+  information.style.setProperty('--popover-left', Math.max(12, Math.min(bounds.left, innerWidth - information.offsetWidth - 12)) + 'px');
+  information.style.setProperty('--popover-top', Math.max(12, Math.min(bounds.bottom + 4, innerHeight - information.offsetHeight - 12)) + 'px');
+  informationTrigger = trigger;
+  trigger.setAttribute('aria-expanded', 'true');
+  information.querySelector('[data-edit]').focus();
 }
 
-function editor(agent) {
-  const current = agent || { name: '', endpoint: '', folder: '/', id: '' };
-  popupPage.innerHTML = paneBar(agent ? 'Edit Agent' : 'New Remote Agent', barButton('Cancel', 'close', 'data-action="cancel"'))
-    + `<div class="page-content"><div class="workspace-inner">
-      <form id="registration-form" data-id="${current.id}" class="access-block">
-        <label for="agent-name">Name</label><input id="agent-name" name="name" maxlength="320" required value="${escape(current.name)}">
-        <label for="agent-endpoint">Address</label><input id="agent-endpoint" name="endpoint" type="text" inputmode="url"
-          maxlength="2000" placeholder="wss://agents.example.test/acp" autocapitalize="none" required value="${escape(current.endpoint)}">
-        <label for="agent-folder">Work folder</label><input id="agent-folder" name="folder" type="text"
-          maxlength="2000" autocapitalize="none" value="${escape(current.folder)}">
-        <p class="subtext">Register an address without a token. Host credentials, pictures and chat are unavailable on this node.</p>
-        <p class="form-error" role="alert"></p>
-        <div class="button-pair"><button class="button button-fill" type="submit">Save</button>
-        ${agent ? '<button class="button button-tinted danger-action" type="button" data-remove="' + current.id + '">Remove Agent</button>' : ''}
-        </div>
-      </form></div></div>`;
-  if (!popup.opened) popup.open();
+function openEditor(title, content, origin) {
+  editorTitle.textContent = title;
+  editorBody.innerHTML = content;
+  if (origin) editorOrigin = origin;
+  if (!editor.open) editor.showModal();
+  editorTitle.focus();
 }
 
-async function deleteAgent(id) {
-  if (formPending) return;
-  formPending = true;
+function chooseType(origin) {
+  registration = undefined;
+  save.hidden = true;
+  const kinds = [
+    ['Remote', 'globe', 'Register a running agent’s WebSocket address.'],
+    ['Container', 'cube', registry.providers.container.reason],
+    ['Program', 'terminal-window', registry.providers.program.reason],
+  ];
+  openEditor('Add Agent', `<p class="section-note">The agent type stays the same after you add it.</p>
+    <div class="group type-list">${kinds.map(([label, glyph, description], index) =>
+      `<button type="button" data-action="remote" data-testid="agents-kind-${label.toLowerCase()}"
+        aria-label="${label}"${index ? ' disabled' : ''}>
+        <span class="badge">${icon(glyph)}</span><span><strong>${label}</strong><small>${escape(description)}</small></span>
+        ${index ? '' : icon('caret-right')}
+      </button>`).join('')}</div>`, origin);
+}
+
+function fields() {
+  return Object.fromEntries(new FormData(registration));
+}
+
+function validate() {
+  const { name, endpoint, folder } = fields();
+  const errors = {};
+  if ([...graphemes.segment(name.trim())].length > 80) errors.name = 'Use a name of 1 to 80 characters.';
+  if (endpoint.trim()) {
+    const value = endpoint.trim();
+    let address;
+    try { address = new URL(value); } catch { /* The field error below describes invalid URLs. */ }
+    if (!address?.hostname || !/^wss?:\/\//.test(value) || value.length > 2000) {
+      errors.endpoint = 'Use a WebSocket address, such as wss://agents.example.test/acp.';
+    } else if (address.username || address.password || /[?#]/.test(value) || /^wss?:\/\/[^/]*@/.test(value)) {
+      errors.endpoint = 'Use a public endpoint address without credentials, a query, or a fragment.';
+    }
+  }
+  if (folder.trim() && !folder.trim().startsWith('/')) errors.folder = 'Use an absolute work folder, such as /.';
+  for (const field of ['name', 'endpoint', 'folder']) {
+    byId('error-' + field).textContent = errors[field] || '';
+    if (errors[field]) registration.elements[field].setAttribute('aria-invalid', 'true');
+    else registration.elements[field].removeAttribute('aria-invalid');
+  }
+  save.disabled = pending || !name.trim() || !endpoint.trim() || Boolean(Object.keys(errors).length);
+  return !save.disabled;
+}
+
+function editAgent(agent, origin) {
+  const defaults = agent || { name: '', endpoint: '', folder: '/' };
+  const field = (key, label, attrs = '') => `<div class="field">
+    <label for="agent-${key}">${label}</label>
+    <input id="agent-${key}" name="${key}" data-testid="agents-field-${key}" value="${escape(defaults[key])}"
+      aria-describedby="error-${key}" ${attrs}>
+    <p class="field-error" id="error-${key}" role="alert"></p></div>`;
+  save.hidden = false;
+  openEditor(agent ? 'Edit Agent' : 'New Remote Agent', `<form id="registration-form" data-id="${agent?.id || ''}" data-testid="agents-registration">
+    <div class="group fields">
+      ${field('name', 'Name', 'required')}
+      ${field('endpoint', 'Address', 'required inputmode="url" autocapitalize="none" spellcheck="false" placeholder="wss://agents.example.test/acp"')}
+      ${field('folder', 'Work folder', 'autocapitalize="none" spellcheck="false"')}
+    </div>
+    <p class="section-note">Agent tokens and pictures are unavailable on this node.</p>
+    <p class="field-error" id="form-error" data-testid="agents-form-error" role="alert"></p>
+    ${agent ? '<button class="group remove danger" type="button" data-action="remove" data-testid="agents-remove">Remove Agent</button>' : ''}
+  </form>`, origin);
+  registration = byId('registration-form');
+  initialFields = fields();
+  validate();
+}
+
+function closeEditor(focus) {
+  editor.close();
+  editorBody.replaceChildren();
+  registration = undefined;
+  initialFields = undefined;
+  (focus || (editorOrigin?.isConnected && editorOrigin) || action('add'))?.focus();
+  editorOrigin = undefined;
+}
+
+function showConfirmation(kind, title, copy, keep, confirm, trigger) {
+  activeConfirmation = { kind, trigger };
+  byId('confirmation-title').textContent = title;
+  byId('confirmation-copy').textContent = copy;
+  byId('keep').textContent = keep;
+  byId('confirm').textContent = confirm;
+  confirmation.showModal();
+  byId('keep').focus();
+}
+
+function closeConfirmation() {
+  confirmation.close();
+  activeConfirmation.trigger?.focus();
+  activeConfirmation = undefined;
+}
+
+function cancelEditor(trigger = editor.querySelector('[data-action="cancel"]')) {
+  if (pending) return;
+  const values = registration && fields();
+  if (values && Object.keys(values).some(key => values[key] !== initialFields[key])) {
+    showConfirmation('discard', 'Discard changes?', 'Your unsaved changes will be lost.', 'Keep Editing', 'Discard Changes', trigger);
+    return;
+  }
+  closeEditor();
+}
+
+async function writeRegistration(remove = false) {
+  if (pending || (!remove && !validate())) return;
+  const id = Number(registration.dataset.id);
+  const error = byId('form-error');
+  const body = remove ? undefined : JSON.stringify({ kind: 'remote', ...fields() });
+  const inputs = registration.querySelectorAll('input');
+  const removeButton = editor.querySelector('[data-action="remove"]');
+  pending = true;
+  save.disabled = true;
+  for (const input of inputs) input.readOnly = true;
+  if (removeButton) removeButton.disabled = true;
+  error.textContent = '';
   try {
-    await api('agents/' + id, { method: 'DELETE' });
-    if (id === selected) selected = undefined;
-    popup.close();
-    announce('Agent registration removed.');
-    await load();
-  } catch (error) { notify(error.message); }
-  finally { formPending = false; }
+    const saved = await api(id ? 'agents/' + id : 'agents', remove ? { method: 'DELETE' } : {
+      method: id ? 'PUT' : 'POST',
+      body,
+    });
+    const entries = registry.agents.filter(agent => agent.id !== id);
+    if (!remove) entries.push(saved);
+    registry.agents = entries.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.id - b.id);
+    if (remove && selected === id) selected = undefined;
+    render();
+    closeEditor((!remove && agentButton(saved.id)?.checkVisibility() && agentButton(saved.id))
+      || (workspace.dataset.screen === 'detail' && currentAgent() && detail.querySelector('[data-info]')) || action('add'));
+    announce(remove ? 'Agent registration removed.' : 'Agent registration saved.');
+  } catch (failure) {
+    error.textContent = failure.status ? failure.message : (remove
+      ? 'The registry could not remove this registration. Try again.'
+      : 'The registry could not save this registration. Try again.');
+  } finally {
+    pending = false;
+    for (const input of inputs) input.readOnly = false;
+    if (registration) {
+      validate();
+      if (removeButton) removeButton.disabled = false;
+    }
+  }
 }
 
-document.querySelector('#app').addEventListener('click', event => {
+document.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
   if (button.dataset.agent) {
     selected = Number(button.dataset.agent);
+    workspace.dataset.screen = 'detail';
     render();
+    (compact.matches ? byId('detail-title') : agentButton(selected)).focus();
+    return;
+  }
+  if (button.dataset.info) {
+    showInformation(button);
     return;
   }
   if (button.dataset.edit) {
-    const agent = data?.agents.find(entry => entry.id === Number(button.dataset.edit));
-    if (agent) editor(agent);
-    return;
-  }
-  if (button.dataset.remove) {
-    const id = Number(button.dataset.remove);
-    const agent = data?.agents.find(entry => entry.id === id);
-    if (agent) app.dialog.confirm('Remove the registration for “' + escape(agent.name) + '”?', 'Remove Agent', () => deleteAgent(id));
+    const trigger = informationTrigger;
+    information.hidePopover();
+    editAgent(registry.agents.find(agent => agent.id === Number(button.dataset.edit)), trigger);
     return;
   }
   switch (button.dataset.action) {
-    case 'add': typePopup(); break;
-    case 'remote-form': editor(); break;
-    case 'cancel': popup.close(); break;
-    case 'back': selected = undefined; render(); break;
+    case 'add': chooseType(button); break;
+    case 'remote': editAgent(); break;
+    case 'cancel': cancelEditor(button); break;
+    case 'keep': closeConfirmation(); break;
+    case 'confirm': {
+      const kind = activeConfirmation.kind;
+      closeConfirmation();
+      if (kind === 'discard') closeEditor();
+      else writeRegistration(true);
+      break;
+    }
+    case 'remove': {
+      const agent = registry.agents.find(entry => entry.id === Number(registration.dataset.id));
+      showConfirmation('remove', 'Remove “' + agent.name + '”?', 'This removes the remote registration from Agents.', 'Cancel', 'Remove Agent', button);
+      break;
+    }
+    case 'retry': load(); break;
+    case 'lock':
+      accessCode = '';
+      registry = undefined;
+      selected = undefined;
+      announce('');
+      information.replaceChildren();
+      render();
+      code.focus();
+      break;
+    case 'back':
+      workspace.dataset.screen = 'list';
+      agentButton(selected).focus();
+      break;
   }
 });
 
-document.addEventListener('submit', async event => {
-  event.preventDefault();
-  const form = event.target;
-  if (form.id === 'unlock-form') {
-    if (busy) return;
-    busy = true;
-    setAccessCode(form.querySelector('input').value.toLowerCase());
-    form.reset();
-    await load();
-    busy = false;
-    if (!data) render();
-    return;
+information.addEventListener('toggle', event => {
+  if (event.newState === 'closed') {
+    informationTrigger?.setAttribute('aria-expanded', 'false');
+    informationTrigger = undefined;
+    information.replaceChildren();
   }
-  if (form.id !== 'registration-form' || formPending) return;
-  formPending = true;
-  const fields = new FormData(form);
-  const id = form.dataset.id;
-  try {
-    const saved = await api(id ? 'agents/' + id : 'agents', { method: id ? 'PUT' : 'POST', body: JSON.stringify({
-      kind: 'remote', name: fields.get('name'), endpoint: fields.get('endpoint'), folder: fields.get('folder'),
-    }) });
-    selected = saved.id;
-    popup.close();
-    announce('Agent registration saved.');
-    await load();
-  } catch (error) { form.querySelector('.form-error').textContent = error.message; }
-  finally { formPending = false; }
+});
+editor.addEventListener('cancel', event => { event.preventDefault(); cancelEditor(); });
+confirmation.addEventListener('cancel', event => { event.preventDefault(); closeConfirmation(); });
+editor.addEventListener('input', () => {
+  if (!registration) return;
+  byId('form-error').textContent = '';
+  validate();
+});
+editor.addEventListener('submit', event => {
+  event.preventDefault();
+  writeRegistration();
+});
+unlock.addEventListener('submit', event => {
+  event.preventDefault();
+  if (loading) return;
+  accessCode = code.value;
+  unlock.reset();
+  load();
 });
 
 render();

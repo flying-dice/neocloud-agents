@@ -1,7 +1,7 @@
 local http = require("neocloud:http")
 local sql = require("neocloud:sql")
-local url = require("lib:url")
-local unicode = require("lib:unicode")
+local url = require("@neoc/url")
+local unicode = require("@neoc/unicode")
 local Auth = require("auth")
 
 local providers = {
