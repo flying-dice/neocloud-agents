@@ -1,6 +1,6 @@
 # Agents browser acceptance
 
-The tests open the assets extracted from the app release at both forms of the NeoCloud app mount. The loopback fixture models application-code protection, remote metadata CRUD and refused saves. It exposes no chat, execution or tool endpoint. The browser blocks off-origin requests.
+The tests open the assets extracted from the app release at both forms of the NeoCloud app mount. The loopback fixture models direct registry access, remote metadata CRUD, refused saves and the same-origin write requirement. It exposes no chat, execution or tool endpoint. The browser blocks off-origin requests.
 
 The [scenarios](remote-registrations.feature) map to the [Fleet registration story](../../requirements/stories/020-manage-remote-registrations-in-fleet.md). The Playwright runner exercises the archive's browser behavior in Chromium and WebKit. NeoCloud authentication, Postgres persistence and physical device accessibility require their respective integration or device checks.
 

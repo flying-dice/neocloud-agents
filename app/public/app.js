@@ -4,9 +4,8 @@ const byId = id => document.getElementById(id);
 const workspace = byId('workspace');
 const list = byId('agent-list');
 const detail = byId('detail');
-const unlock = byId('unlock-form');
-const code = byId('access-code');
-const retry = unlock.querySelector('[data-action="retry"]');
+const registryStatus = byId('registry-status');
+const retry = registryStatus.querySelector('[data-action="retry"]');
 const editor = byId('editor');
 const editorTitle = byId('editor-title');
 const editorBody = byId('editor-body');
@@ -15,7 +14,6 @@ const confirmation = byId('confirmation');
 const information = byId('information');
 const compact = matchMedia('(width < 700px)');
 const graphemes = new Intl.Segmenter();
-let accessCode = '';
 let registry;
 let selected;
 let editorOrigin;
@@ -37,7 +35,7 @@ const announce = message => { byId('announcement').textContent = message; };
 
 async function api(path, options = {}) {
   const headers = new Headers();
-  if (accessCode) headers.set('Authorization', 'Bearer ' + accessCode);
+  if (options.method && options.method !== 'GET') headers.set('X-Agents-Request', 'registry');
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   const response = await fetch(new URL('api/' + path, document.baseURI), {
     ...options, headers, cache: 'no-store', redirect: 'error',
@@ -95,10 +93,8 @@ function detailView() {
 }
 
 function render() {
-  workspace.dataset.unlocked = String(Boolean(registry));
   if (!currentAgent()) workspace.dataset.screen = 'list';
-  unlock.hidden = Boolean(registry);
-  byId('lock').hidden = !registry || !accessCode;
+  registryStatus.hidden = Boolean(registry);
   byId('roster').hidden = !registry;
   list.innerHTML = registry?.agents.map(rosterRow).join('') || '';
   detail.innerHTML = detailView();
@@ -107,31 +103,20 @@ function render() {
 async function load() {
   if (loading) return;
   loading = true;
-  const submit = unlock.querySelector('button[type="submit"]');
-  submit.disabled = true;
   retry.hidden = true;
-  byId('access-error').textContent = '';
+  byId('registry-status-title').textContent = 'Loading Agents';
+  byId('registry-error').textContent = '';
   try {
     registry = await api('agents');
     if (!currentAgent()) selected = undefined;
     render();
     byId('agents-title').focus();
   } catch (error) {
-    if (error.status === 401) {
-      byId('access-title').textContent = 'Unlock Agents';
-      byId('access-fields').hidden = false;
-      if (accessCode) byId('access-error').textContent = error.message;
-      accessCode = '';
-    } else {
-      byId('access-title').textContent = 'Agents unavailable';
-      byId('access-fields').hidden = true;
-      byId('access-error').textContent = error.status === 503 ? error.message : 'Could not load the registry. Try again.';
-      retry.hidden = false;
-    }
+    byId('registry-status-title').textContent = 'Agents unavailable';
+    byId('registry-error').textContent = error.status === 503 ? error.message : 'Could not load the registry. Try again.';
+    retry.hidden = false;
   } finally {
     loading = false;
-    submit.disabled = false;
-    code.disabled = false;
   }
 }
 
@@ -344,15 +329,6 @@ document.addEventListener('click', event => {
       break;
     }
     case 'retry': load(); break;
-    case 'lock':
-      accessCode = '';
-      registry = undefined;
-      selected = undefined;
-      announce('');
-      information.replaceChildren();
-      render();
-      code.focus();
-      break;
     case 'back':
       workspace.dataset.screen = 'list';
       agentButton(selected).focus();
@@ -378,13 +354,5 @@ editor.addEventListener('submit', event => {
   event.preventDefault();
   writeRegistration();
 });
-unlock.addEventListener('submit', event => {
-  event.preventDefault();
-  if (loading) return;
-  accessCode = code.value;
-  unlock.reset();
-  load();
-});
-
 render();
 load();

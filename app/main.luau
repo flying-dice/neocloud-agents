@@ -2,7 +2,7 @@ local http = require("neocloud:http")
 local sql = require("neocloud:sql")
 local url = require("@neoc/url")
 local unicode = require("@neoc/unicode")
-local Auth = require("auth")
+local Request = require("request")
 
 local providers = {
     remote = { supported = false, reason = "No operator-approved ACP provider is configured." },
@@ -53,47 +53,47 @@ local function board()
             'id', id, 'name', name, 'kind', 'remote', 'endpoint', endpoint, 'folder', folder)
             ORDER BY lower(name), id), '[]'::json),
         'providers', $1::jsonb) AS doc FROM agents]], { providers }):get(1)
-    return Auth.json(200, row:get("doc"))
+    return Request.json(200, row:get("doc"))
 end
 
 local function save(req, id)
     -- Older registrations may have expanded during percent encoding. A PUT can
     -- carry that stored address only so the operator can keep it during an edit.
-    local body, failure = Auth.body(req, id and 65536 or 16384)
+    local body, failure = Request.body(req, id and 65536 or 16384)
     if not body then return failure end
     if body:get("kind") ~= "remote" then
-        return Auth.failure(422, "Only a remote registration is available on this node.")
+        return Request.failure(422, "Only a remote registration is available on this node.")
     end
     if body:get("token") ~= nil or body:get("secret") ~= nil or body:get("credentials") ~= nil then
-        return Auth.failure(422, "This node has no credential service for storing agent tokens.")
+        return Request.failure(422, "This node has no credential service for storing agent tokens.")
     end
 
     local name = trim(body:get("name"))
     if name == "" or unicode.grapheme_count(name) > 80 then
-        return Auth.failure(422, "Use a name of 1 to 80 characters.")
+        return Request.failure(422, "Use a name of 1 to 80 characters.")
     end
     local endpoint = trim(body:get("endpoint"))
     if endpoint == "" or not endpoint:match("^wss?://") then
-        return Auth.failure(422, "Use a WebSocket address, such as wss://agents.example.test/acp.")
+        return Request.failure(422, "Use a WebSocket address, such as wss://agents.example.test/acp.")
     end
     local info = url.parse(endpoint)
     if not info or not info.host then
-        return Auth.failure(422, "Use a WebSocket address with a host.")
+        return Request.failure(422, "Use a WebSocket address with a host.")
     end
     if info.username ~= "" or info.password ~= nil or info.query ~= nil or info.fragment ~= nil then
-        return Auth.failure(422, "Use a public endpoint address without credentials, a query, or a fragment.")
+        return Request.failure(422, "Use a public endpoint address without credentials, a query, or a fragment.")
     end
     local folder = trim(body:get("folder"))
     if folder == "" then folder = "/" end
     if #folder > 2000 or folder:sub(1, 1) ~= "/" or folder:find("[%z\r\n]") then
-        return Auth.failure(422, "Use an absolute work folder, such as /.")
+        return Request.failure(422, "Use an absolute work folder, such as /.")
     end
 
     local address_fits = unicode.grapheme_count(endpoint) <= 2000
         and unicode.grapheme_count(info.href) <= 2000
     local address_limit = "Use a WebSocket address of at most 2,000 characters after normalisation."
     if not id and not address_fits then
-        return Auth.failure(422, address_limit)
+        return Request.failure(422, address_limit)
     end
 
     local saved_id = id
@@ -102,40 +102,43 @@ local function save(req, id)
             WHERE id = $4 AND ($5::boolean OR endpoint = $2)]],
             { name, info.href, folder, id, address_fits })
         if updated == 0 then
-            if not address_fits then return Auth.failure(422, address_limit) end
-            return Auth.failure(404, "There is no such agent.")
+            if not address_fits then return Request.failure(422, address_limit) end
+            return Request.failure(404, "There is no such agent.")
         end
     else
         local result = sql.query("SELECT register_agent($1::text, $2::text, $3::text) AS id",
             { name, info.href, folder }):get(1)
         saved_id = result:get("id")
-        if not saved_id then return Auth.failure(409, "Remove an agent before registering more than 200.") end
+        if not saved_id then return Request.failure(409, "Remove an agent before registering more than 200.") end
     end
-    return Auth.json(id and 200 or 201, {
+    return Request.json(id and 200 or 201, {
         id = saved_id, name = name, kind = "remote", endpoint = info.href, folder = folder,
     })
 end
 
 http.on_request(function(req)
     if req.method == "GET" and req.path == "/api/health" then
-        return Auth.json(200, { status = "ok", readiness = "partial", providers = providers })
+        return Request.json(200, { status = "ok", readiness = "partial", providers = providers })
     end
     local item = req.path:match("^/api/agents/(%d+)$")
     local collection = req.path == "/api/agents"
-    if not item and not collection then return Auth.failure(404, "There is no such operation.") end
+    if not item and not collection then return Request.failure(404, "There is no such operation.") end
     if item and (#item > 10 or tonumber(item) > 2147483647) then
-        return Auth.failure(404, "There is no such agent.")
+        return Request.failure(404, "There is no such agent.")
     end
-    local authorized, denied = Auth.check(req)
-    if not authorized then return denied end
+    if req.method == "GET" and collection then
+        setup()
+        return board()
+    end
+    local writes = (req.method == "POST" and collection) or (item and (req.method == "PUT" or req.method == "DELETE"))
+    if not writes then return Request.failure(405, "There is no such operation for this method.") end
+    if not Request.registry_write(req) then
+        return Request.failure(403, "Open Agents directly to change a registration.")
+    end
     setup()
-    if req.method == "GET" and collection then return board() end
     if req.method == "POST" and collection then return save(req) end
     if req.method == "PUT" and item then return save(req, tonumber(item)) end
-    if req.method == "DELETE" and item then
-        local count = sql.exec("DELETE FROM agents WHERE id = $1", { tonumber(item) })
-        if count == 0 then return Auth.failure(404, "There is no such agent.") end
-        return Auth.json(200, { removed = true })
-    end
-    return Auth.failure(405, "There is no such operation for this method.")
+    local count = sql.exec("DELETE FROM agents WHERE id = $1", { tonumber(item) })
+    if count == 0 then return Request.failure(404, "There is no such agent.") end
+    return Request.json(200, { removed = true })
 end)

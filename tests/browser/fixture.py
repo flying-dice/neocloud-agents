@@ -29,7 +29,7 @@ def serve(public_dir, api):
             if path.startswith(f"{MOUNT}/api/"):
                 size = int(self.headers.get("Content-Length", "0"))
                 data = json.loads(self.rfile.read(size)) if size else None
-                status, result = api.reply(self.command, path.removeprefix(MOUNT), data, self.headers.get("Authorization"))
+                status, result = api.reply(self.command, path.removeprefix(MOUNT), data, self.headers)
                 body = json.dumps(result).encode("utf-8") if result is not None else b""
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
@@ -54,8 +54,6 @@ def serve(public_dir, api):
             thread.join()
 
 
-CODE = 'aB1c' * 16
-WRONG_CODE = 'b2' * 32
 SECRET_FRAGMENT = 'synthetic-private-value'
 ENDPOINT = 'wss://example.invalid/' + 'long-segment' * 70 + '/acp'
 UNICODE_ENDPOINT = 'wss://docs.example.test/' + '\u00e9' * 350
@@ -73,12 +71,11 @@ class Registry:
         self.requests = []
         self.unexpected = []
         self.refuse_next_save = False
-        self.session_state = None
+        self.unavailable = False
         self.next_id = 1
 
-    def reply(self, method, path, data, authorization):
-        authorized = authorization == f'Bearer {CODE}'
-        self.requests.append((method, path, data, authorized, authorization is not None))
+    def reply(self, method, path, data, headers):
+        self.requests.append((method, path, data, headers.get('Authorization')))
         if path == '/api/agents' and method in ('GET', 'POST'):
             agent_id = None
         elif (match := re.fullmatch(r'/api/agents/(\d+)', path)) and method in ('PUT', 'DELETE'):
@@ -88,10 +85,11 @@ class Registry:
         else:
             self.unexpected.append((method, path))
             return 404, {'error': 'There is no such operation.'}
-        if self.session_state == 'unconfigured':
-            return 503, {'error': 'Session service unavailable.'}
-        if not authorized and self.session_state != 'tailnet':
-            return 401, {'error': 'Enter the application access code.'}
+        if self.unavailable:
+            return 503, {'error': 'The registry is unavailable.'}
+        if method != 'GET' and (headers.get('X-Agents-Request') != 'registry'
+                                or headers.get('Sec-Fetch-Site') not in (None, 'same-origin')):
+            return 403, {'error': 'Open Agents directly to change a registration.'}
         if method == 'GET':
             return 200, {'agents': list(self.agents.values()), 'providers': PROVIDERS}
         if agent_id is not None and agent_id not in self.agents:
