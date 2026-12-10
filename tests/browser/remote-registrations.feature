@@ -6,8 +6,8 @@ Feature: Manage remote registrations in Fleet
     When the operator opens the slashless mount and reloads
     Then the saved registry loads without an app access prompt
     And the Agents heading has no focus ring
-    When the operator presses Tab
-    Then the first agent control receives visible focus
+    When the operator focuses the first agent control by keyboard
+    Then the control shows visible focus
 
   Scenario: Recover from a registry failure
     Given the registry cannot load

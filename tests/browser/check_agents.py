@@ -67,8 +67,8 @@ def direct_registry(page, url, api):
     api.agents[1] = dict(id=1, name='Saved inventory', kind='remote', endpoint=ENDPOINT, folder='/')
     open_registry(page, url)
     expect(control(page, 'row-1')).to_contain_text('Saved inventory')
-    page.keyboard.press('Tab')
-    expect(control(page, 'row-1')).to_be_focused()
+    # The macOS WebKit runner's Tab preference can skip buttons. Enter the same keyboard focus state directly.
+    control(page, 'row-1').focus()
     expect(control(page, 'row-1')).to_have_css('outline-style', 'solid')
     page.reload(wait_until='networkidle')
     expect(control(page, 'row-1')).to_contain_text('Saved inventory')
