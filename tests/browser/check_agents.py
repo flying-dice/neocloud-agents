@@ -101,6 +101,18 @@ def unlock_lock(page, url, api):
     assert all(not call[-1] for call in api.requests[before_reload:]), 'Reload reused the bearer'
 
 
+def tailnet_registry(page, url, api):
+    api.session_state = 'unconfigured'
+    page.goto(url)
+    expect(control(page, 'retry')).to_be_visible()
+    expect(control(page, 'access-code')).to_be_hidden()
+    api.session_state = 'tailnet'
+    control(page, 'retry').click()
+    expect(control(page, 'add')).to_be_visible()
+    expect(control(page, 'lock')).to_be_hidden()
+    assert all(not call[-1] for call in api.requests)
+
+
 def manage(page, url, api):
     unlock(page, url)
     expect(control(page, 'no-chats')).to_have_text('No Chats')
@@ -274,6 +286,7 @@ def browse(page, url, api, *, wide, touch, artifacts, label):
 def run(browser, public, artifacts):
     cases = [
         ('unlock-lock', (1032, 1376), 'light', False, unlock_lock),
+        ('private-tailnet', (402, 874), 'dark', True, tailnet_registry),
         ('metadata-crud', (1032, 1376), 'dark', False, manage),
         ('canonical-address-limit', (1032, 840), 'light', False, canonical_address_limit),
         ('refused-draft', (820, 1180), 'light', False, refused_draft),
