@@ -70,17 +70,19 @@ function rosterRow(agent) {
 function detailView() {
   const agent = currentAgent();
   if (!agent) {
-    return registry ? `<div class="empty" data-testid="agents-empty">
-      <span class="badge">${icon('cube')}</span><h2>No Chat Open</h2>
-      <p>${registry.agents.length ? 'Choose an agent from the list.' : 'Add a remote agent to get started.'}</p>
-    </div>` : '';
+    return registry ? `<ui-content-unavailable-view class="empty" layout="compact" heading-level="2"
+      image="cube" text="No Chat Open" data-testid="agents-empty"
+      secondary-text="${registry.agents.length ? 'Choose an agent from the list.' : 'Add a remote agent to get started.'}">
+    </ui-content-unavailable-view>` : '';
   }
-  return `<header class="detail-header">
-    ${iconButton('Agents', 'caret-left', 'data-action="back"', 'agents-back')}
-    <h2 id="detail-title" tabindex="-1">${escape(agent.name)}</h2>
-    ${iconButton('Info for selected agent', 'info', `data-info="${agent.id}" aria-haspopup="dialog" aria-expanded="false"`, 'agents-detail-info')}
-    </header>
-    <div class="detail-content">
+  return `<ui-navigation-bar appearance="transparent" data-testid="agents-detail-toolbar">
+    <button slot="leading" class="ui-toolbar-icon ui-toolbar-icon--glass ui-workspace-detail-back" type="button" data-action="back"
+      aria-label="Agents" data-testid="agents-back">${icon('caret-left')}</button>
+    <h2 slot="title-view" id="detail-title" tabindex="-1">${escape(agent.name)}</h2>
+    <button slot="trailing" class="icon-button ui-toolbar-icon" type="button" aria-label="Info for selected agent"
+      data-info="${agent.id}" aria-haspopup="dialog" aria-expanded="false" data-testid="agents-detail-info">${icon('info')}</button>
+    </ui-navigation-bar>
+    <div class="detail-content ui-workspace-scroll">
       <div class="agent-identity"><span class="badge">${icon('cube')}</span><div><strong>${escape(agent.name)}</strong><span>Remote agent</span></div></div>
       <section class="group availability" aria-labelledby="availability-title" data-testid="agents-chat-unavailable">
         ${icon('info')}<div><h3 id="availability-title">Chat unavailable</h3><p>${escape(registry.providers.remote.reason)}</p></div>
@@ -93,7 +95,7 @@ function detailView() {
 }
 
 function render() {
-  if (!currentAgent()) workspace.dataset.screen = 'list';
+  if (!currentAgent()) workspace.classList.remove('show-detail');
   registryStatus.hidden = Boolean(registry);
   byId('roster').hidden = !registry;
   list.innerHTML = registry?.agents.map(rosterRow).join('') || '';
@@ -277,7 +279,7 @@ async function writeRegistration(remove = false) {
     if (remove && selected === id) selected = undefined;
     render();
     closeEditor((!remove && agentButton(saved.id)?.checkVisibility() && agentButton(saved.id))
-      || (workspace.dataset.screen === 'detail' && currentAgent() && detail.querySelector('[data-info]')) || action('add'));
+      || (workspace.classList.contains('show-detail') && currentAgent() && detail.querySelector('[data-info]')) || action('add'));
     announce(remove ? 'Agent registration removed.' : 'Agent registration saved.');
   } catch (failure) {
     error.textContent = failure.status ? failure.message : (remove
@@ -298,7 +300,7 @@ document.addEventListener('click', event => {
   if (!button) return;
   if (button.dataset.agent) {
     selected = Number(button.dataset.agent);
-    workspace.dataset.screen = 'detail';
+    workspace.classList.add('show-detail');
     render();
     (compact.matches ? byId('detail-title') : agentButton(selected)).focus();
     return;
@@ -332,7 +334,7 @@ document.addEventListener('click', event => {
     }
     case 'retry': load(); break;
     case 'back':
-      workspace.dataset.screen = 'list';
+      workspace.classList.remove('show-detail');
       agentButton(selected).focus();
       break;
   }

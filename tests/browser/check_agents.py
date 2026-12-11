@@ -271,8 +271,39 @@ def browse(page, url, api, *, wide, touch, artifacts, label):
     assert_private(page)
 
 
+def inspect_workspace_geometry(page, url, api):
+    api.agents[1] = dict(id=1, name='Build Bot', kind='remote', endpoint=ENDPOINT, folder='/')
+    open_registry(page, url)
+    sidebar = control(page, 'sidebar')
+    detail = control(page, 'detail')
+    width = page.viewport_size['width']
+    if width >= 700:
+        portrait = width >= 900 and page.viewport_size['height'] > width
+        expected_width = min(320, max(238, width * .274)) if portrait else min(340, max(280, width * .34))
+        assert abs(sidebar.bounding_box()['width'] - expected_width) <= 1
+        assert abs(detail.bounding_box()['x'] - expected_width) <= 1
+        control(page, 'row-1').click()
+        expect(control(page, 'back')).to_be_hidden()
+    else:
+        expect(detail).to_be_hidden()
+        control(page, 'row-1').click()
+        expect(sidebar).to_be_hidden()
+        back = control(page, 'back')
+        expect(back).to_have_accessible_name('Agents')
+        toolbar = control(page, 'detail-toolbar').bounding_box()
+        glyph = back.locator('ui-image-view').bounding_box()
+        assert abs(glyph['y'] + glyph['height'] / 2 - toolbar['y'] - toolbar['height'] / 2) <= 1
+        assert back.bounding_box()['height'] >= 44
+    assert_no_overflow(page)
+
+
 def run(browser, public, artifacts):
     cases = [
+        ('desktop-placement', (980, 680), 'light', False, inspect_workspace_geometry),
+        ('large-tablet-placement', (1032, 1376), 'light', True, inspect_workspace_geometry),
+        ('tablet-placement', (834, 1194), 'dark', True, inspect_workspace_geometry),
+        ('phone-placement', (393, 852), 'light', True, inspect_workspace_geometry),
+        ('desktop-web', (980, 680), 'light', False, browse),
         ('direct-registry', (1032, 1376), 'light', False, direct_registry),
         ('retry-registry', (402, 874), 'dark', True, retry_registry),
         ('cross-origin-writes', (1032, 1376), 'light', False, cross_origin_writes),

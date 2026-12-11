@@ -1,3 +1,7 @@
+import 'uikit-lit/styles/fleet-toolbar';
+import 'uikit-lit/styles/fleet-workspace';
+import '../node_modules/uikit-lit/dist/components/organisms/navigation-bar.js';
+import '../node_modules/uikit-lit/dist/components/molecules/content-unavailable-view.js';
 import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';
 import '../node_modules/uikit-lit/dist/components/templates/window.js';
 import '../node_modules/uikit-lit/dist/components/atoms/button.js';
