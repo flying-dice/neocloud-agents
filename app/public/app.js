@@ -70,8 +70,10 @@ function rosterRow(agent) {
 function detailView() {
   const agent = currentAgent();
   if (!agent) {
-    return registry ? `<ui-content-unavailable-view class="empty" layout="compact" heading-level="2"
-      image="cube" text="No Chat Open" data-testid="agents-empty"
+    return registry ? `<ui-navigation-bar appearance="transparent" aria-hidden="true" inert
+      data-testid="agents-empty-toolbar"></ui-navigation-bar>
+    <ui-content-unavailable-view class="empty" layout="compact" heading-level="2"
+      image="${registry.agents.length ? 'chats' : 'cube'}" text="No Chat Open" data-testid="agents-empty"
       secondary-text="${registry.agents.length ? 'Choose an agent from the list.' : 'Add a remote agent to get started.'}">
     </ui-content-unavailable-view>` : '';
   }

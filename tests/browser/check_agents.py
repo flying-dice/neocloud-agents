@@ -103,6 +103,7 @@ def cross_origin_writes(page, url, api):
 
 def manage(page, url, api):
     open_registry(page, url)
+    expect(control(page, 'empty')).to_have_attribute('image', 'cube')
     expect(control(page, 'no-chats')).to_have_text('No Chats')
     registration(page)
     control(page, 'cancel').click()
@@ -278,11 +279,34 @@ def inspect_workspace_geometry(page, url, api):
     detail = control(page, 'detail')
     width = page.viewport_size['width']
     if width >= 700:
-        portrait = width >= 900 and page.viewport_size['height'] > width
+        portrait = width >= 900 and page.viewport_size['height'] >= width
         expected_width = min(320, max(238, width * .274)) if portrait else min(340, max(280, width * .34))
         assert abs(sidebar.bounding_box()['width'] - expected_width) <= 1
         assert abs(detail.bounding_box()['x'] - expected_width) <= 1
+        empty = control(page, 'empty')
+        expect(empty).to_have_attribute('image', 'chats')
+        expect(empty).to_have_attribute('heading-level', '2')
+        expect(empty).to_have_attribute('text', 'No Chat Open')
+        expect(control(page, 'composer')).to_have_count(0)
+        sidebar_toolbar = control(page, 'sidebar-toolbar')
+        if width >= 900 and not portrait:
+            expect(sidebar_toolbar).to_be_visible()
+            header = control(page, 'title').bounding_box()
+            assert header['y'] == sidebar_toolbar.bounding_box()['height'] == 50
+            assert control(page, 'row-1').bounding_box()['height'] == 63
+            expect(control(page, 'no-chats')).to_have_css('text-align', 'center')
+        else:
+            expect(sidebar_toolbar).to_be_hidden()
+            expect(control(page, 'no-chats')).to_have_css('text-align', 'start')
+        toolbar = control(page, 'empty-toolbar').bounding_box()
+        assert toolbar['height'] == 50
+        bounds = empty.bounding_box()
+        detail_bounds = detail.bounding_box()
+        for axis, size, start in (('x', 'width', toolbar['x']), ('y', 'height', toolbar['y'] + toolbar['height'])):
+            center = (start + detail_bounds[axis] + detail_bounds[size]) / 2
+            assert abs(bounds[axis] + bounds[size] / 2 - center) <= 1, (axis, bounds, center)
         control(page, 'row-1').click()
+        expect(empty).to_have_count(0)
         expect(control(page, 'back')).to_be_hidden()
     else:
         expect(detail).to_be_hidden()
@@ -300,6 +324,7 @@ def inspect_workspace_geometry(page, url, api):
 def run(browser, public, artifacts):
     cases = [
         ('desktop-placement', (980, 680), 'light', False, inspect_workspace_geometry),
+        ('square-placement', (900, 900), 'light', False, inspect_workspace_geometry),
         ('large-tablet-placement', (1032, 1376), 'light', True, inspect_workspace_geometry),
         ('tablet-placement', (834, 1194), 'dark', True, inspect_workspace_geometry),
         ('phone-placement', (393, 852), 'light', True, inspect_workspace_geometry),

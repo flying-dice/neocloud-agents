@@ -20,8 +20,10 @@
   <ui-window draws-system-chrome="false" tint-color="var(--accent)">
     <div id="workspace" class="ui-workspace ui-workspace--two-pane" data-testid="agents-workspace">
       <aside class="sidebar ui-workspace-list ui-workspace-pane" aria-labelledby="agents-title" data-testid="agents-sidebar">
+        <ui-navigation-bar class="sidebar-nav" appearance="transparent" aria-hidden="true" inert
+          data-testid="agents-sidebar-toolbar"></ui-navigation-bar>
         <header class="sidebar-header">
-          <h1 id="agents-title">Agents</h1>
+          <h1 id="agents-title" data-testid="agents-title">Agents</h1>
         </header>
         <div class="ui-workspace-scroll">
         <section id="registry-status" class="group registry-status" aria-labelledby="registry-status-title">
