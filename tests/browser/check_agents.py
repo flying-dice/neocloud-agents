@@ -464,6 +464,86 @@ def start_chat(page, url, api):
     assert api.chats[4]['agent'] == 2
 
 
+# No "Loading …" words drawn while data loads: only the visually hidden status (1 x 1) may say it.
+NO_LOADING_WORDS = '''() => [...document.querySelectorAll('body *')]
+  .filter((el) => !el.children.length && /loading/i.test(el.textContent))
+  .every((el) => { const r = el.getBoundingClientRect(); return r.width <= 1 && r.height <= 1; })'''
+
+
+def hold(page, pattern):
+    """Holds the requests matching pattern until release() lets them through (to the context's same-origin route)."""
+    held, released = [], []
+    page.route(pattern, lambda route: route.fallback() if released else held.append(route))
+
+    def release():
+        while not held:
+            page.wait_for_timeout(20)
+        released.append(True)
+        for route in held:
+            route.fallback()
+    return release
+
+
+def same_box(before, after, label):
+    for key in ('x', 'y', 'width', 'height') if label.endswith('row') else ('y', 'height'):
+        assert abs(before[key] - after[key]) <= 1, (label, key, before, after)
+
+
+def skeleton_registry(page, url, api):
+    """While the registry loads the sidebar draws its rows as placeholders; the agents and chats land in the same boxes."""
+    release = hold(page, '**/api/agents')
+    page.goto(url)
+    loading = control(page, 'loading')
+    expect(loading).to_be_visible()
+    expect(loading).to_have_attribute('aria-busy', 'true')
+    expect(loading.get_by_role('status')).to_have_text('Loading agents')
+    expect(control(page, 'skeleton-row')).to_have_count(3)
+    expect(control(page, 'skeleton-row').first.locator('..').locator('..')).to_have_attribute('aria-hidden', 'true')
+    expect(control(page, 'add')).to_have_count(0)
+    expect(page.get_by_role('alert')).to_have_count(0)
+    assert page.evaluate(NO_LOADING_WORDS), 'A Loading line is drawn'
+    wide = page.viewport_size['width'] >= 700
+    if wide:
+        expect(control(page, 'empty-toolbar')).to_be_visible()
+        bar = control(page, 'empty-toolbar').bounding_box()
+    placeholder = control(page, 'skeleton-row').first.bounding_box()
+    add = loading.locator('.add-agent').bounding_box()
+    heading = loading.locator('.chats .ui-section-header').bounding_box()
+    chat = loading.locator('.chats .ui-list-row').first.bounding_box()
+    release()
+    expect(control(page, 'add')).to_be_visible()
+    expect(loading).to_have_count(0)
+    same_box(placeholder, control(page, 'row-1').bounding_box(), 'first agent row')
+    same_box(add, control(page, 'add').bounding_box(), 'Add Agent')
+    same_box(heading, page.locator('#chats-title').bounding_box(), 'Chats heading')
+    same_box(chat, control(page, 'chat-1').bounding_box(), 'first chat row')
+    if wide:
+        same_box(bar, control(page, 'empty-toolbar').bounding_box(), 'detail bar')
+    assert_no_overflow(page)
+
+
+def skeleton_chat(page, url, api):
+    """While a chat loads its title stands in the bar and the transcript is drawn as placeholders, then the chat lands."""
+    page.goto(url, wait_until='networkidle')
+    release = hold(page, '**/api/chats/1')
+    control(page, 'chat-1').click()
+    loading = control(page, 'chat-loading')
+    expect(loading).to_be_visible()
+    expect(loading).to_have_attribute('aria-busy', 'true')
+    expect(loading.get_by_role('status')).to_have_text('Loading the chat')
+    assert loading.aria_snapshot() == '- status: Loading the chat', loading.aria_snapshot()
+    expect(control(page, 'detail-title')).to_have_text('Review the release notes')
+    title = control(page, 'detail-title').bounding_box()
+    composer = control(page, 'composer').bounding_box()
+    assert page.evaluate(NO_LOADING_WORDS), 'A Loading line is drawn'
+    release()
+    expect(control(page, 'permission')).to_be_visible()
+    expect(loading).to_have_count(0)
+    same_box(title, control(page, 'detail-title').bounding_box(), 'detail title')
+    same_box(composer, control(page, 'composer').bounding_box(), 'composer')
+    assert_no_overflow(page)
+
+
 def run(browser, public, artifacts):
     cases = [
         ('desktop-placement', (980, 680), 'light', False, inspect_workspace_geometry),
@@ -491,6 +571,11 @@ def run(browser, public, artifacts):
         ('chat-stop-request', (834, 1194), 'light', True, stop_request, CapableRegistry),
         ('chat-stop-streaming', (980, 680), 'dark', False, stop_streaming, CapableRegistry),
         ('chat-start', (1032, 1376), 'light', False, start_chat, CapableRegistry),
+        ('skeleton-desktop', (1280, 800), 'light', False, skeleton_registry, CapableRegistry),
+        ('skeleton-tablet-dark', (834, 1194), 'dark', True, skeleton_registry, CapableRegistry),
+        ('skeleton-phone', (393, 852), 'light', True, skeleton_registry, CapableRegistry),
+        ('skeleton-chat-desktop', (1032, 1376), 'light', False, skeleton_chat, CapableRegistry),
+        ('skeleton-chat-phone-dark', (393, 852), 'dark', True, skeleton_chat, CapableRegistry),
     ]
     failures = []
     for label, (width, height), theme, touch, check, *provider in cases:

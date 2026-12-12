@@ -13,17 +13,50 @@
     <h1 id="agents-title" class="ui-title-bar-title" data-testid="agents-title">Agents</h1>
   </header>
   <div class="ui-workspace-scroll ui-sidebar-content sidebar">
-    {#if !app.registry}
+    {#if app.failed && !app.registry}
       <section class="ui-section registry-status" aria-labelledby="registry-status-title">
-        <h2 id="registry-status-title" class="ui-section-header">{app.failed ? 'Agents unavailable' : 'Loading Agents'}</h2>
+        <h2 id="registry-status-title" class="ui-section-header">Agents unavailable</h2>
         <p class="ui-section-footer ui-section-footer--error" role="alert">{app.loadError}</p>
-        {#if app.failed}
-          <div>
-            <button id="agents-retry" class="ui-toolbar-back" type="button" aria-disabled={app.loading ? 'true' : undefined}
-              data-testid="agents-retry" onclick={load}>Retry</button>
-          </div>
-        {/if}
+        <div>
+          <button id="agents-retry" class="ui-toolbar-back" type="button" aria-disabled={app.loading ? 'true' : undefined}
+            data-testid="agents-retry" onclick={load}>Retry</button>
+        </div>
       </section>
+    {:else if !app.registry}
+      <!-- While the registry loads: the agents' rows, Add Agent and the chats as placeholders in the real rows' boxes. -->
+      <div class="ui-skeleton" aria-busy="true" data-testid="agents-loading">
+        <p class="ui-visually-hidden" role="status">Loading agents</p>
+        <ul class="ui-list ui-list--plain ui-list--spaced" aria-hidden="true">
+          {#each [[60, 45], [45, 80], [55, 40]] as [title, footnote], index (index)}
+            <li class="agent">
+              <div class="ui-list-row ui-list-row--media" data-testid="agents-skeleton-row">
+                <span class="ui-list-icon-tile ui-skeleton-tile"></span>
+                <span class="ui-list-content">
+                  <span class="ui-list-title"><span class="ui-skeleton-text" style:--ui-skeleton-width="{title}%"></span></span>
+                  <span class="ui-list-footnote"><span class="ui-skeleton-text" style:--ui-skeleton-width="{footnote}%"></span></span>
+                </span>
+              </div>
+              <span class="ui-toolbar-icon"><span class="ui-skeleton-glyph"></span></span>
+            </li>
+          {/each}
+        </ul>
+        <div class="ui-toolbar-back add-agent" aria-hidden="true"><i class="ui-skeleton-text" style:--ui-skeleton-width="7em"></i></div>
+        <section class="ui-section chats" aria-hidden="true">
+          <p class="ui-section-header"><span class="ui-skeleton-text" style:--ui-skeleton-width="3em"></span></p>
+          <ul class="ui-list ui-list--plain ui-list--spaced">
+            {#each [[70, 50], [55, 45]] as [title, footnote], index (index)}
+              <li>
+                <div class="ui-list-row ui-list-row--media">
+                  <span class="ui-list-content">
+                    <span class="ui-list-title"><span class="ui-skeleton-text" style:--ui-skeleton-width="{title}%"></span></span>
+                    <span class="ui-list-footnote"><span class="ui-skeleton-text" style:--ui-skeleton-width="{footnote}%"></span></span>
+                  </span>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      </div>
     {:else}
       <ul class="ui-list ui-list--plain ui-list--spaced" aria-label="Registered agents" data-testid="agents-list">
         {#each agents() as agent (agent.id)}

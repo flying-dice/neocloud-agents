@@ -54,5 +54,5 @@
    card's #E1D9D4 does (#DCD6D3; in dark a warm #534D4B) */
 .ui-chat-card[data-tone=orange] .ui-action-button[data-tone=gray] { --ui-list-surface: var(--ui-chat-card-wash); }
 
-/* An empty, blank or loading reading pane: its message centred below the bar */
+/* An empty or blank reading pane: its message centred below the bar */
 .empty { margin: auto; }

@@ -2,15 +2,21 @@
   import Transcript from './Transcript.svelte';
   import { kindOf, placeholder } from './agent.js';
   import {
-    agents, app, canChat, chatAgent, draft, openAgent, send, setDraft, showInfo, showList, stop, working,
+    agentById, agents, app, canChat, chatAgent, chats, draft, openAgent, send, setDraft, showInfo, showList, stop, working,
   } from './agents.svelte.js';
 
-  let agent = $derived(openAgent());
+  // While a chat loads, its agent is known from the list, so the composer is already in place (Send does nothing until
+  // the chat is in). A chat that failed to load keeps its error alone.
+  const listed = () => chats().find(chat => chat.id === app.open?.chat);
+  let agent = $derived(openAgent() ?? (app.open?.chat && !app.chatError ? agentById(listed()?.agent) : undefined));
   let live = $derived(canChat(agent));
   // Kit views read these as attributes (the tests and the Kit's own markup); Svelte would set them as properties.
   const attributes = values => node => { for (const [name, value] of Object.entries(values)) node.setAttribute(name, value); };
 
-  let title = $derived(app.open?.chat ? (app.chat?.title ?? '') : live ? 'New chat' : agent?.name ?? '');
+  // A chat's title is in the list already, so it stands in the bar while the chat loads.
+  let title = $derived(app.open?.chat
+    ? (app.chat?.title ?? listed()?.title ?? '')
+    : live ? 'New chat' : agent?.name ?? '');
 
   function keydown(event) {
     if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
@@ -22,8 +28,9 @@
 
 <section id="detail-pane" class="ui-workspace-detail ui-workspace-detail--plain ui-workspace-pane" aria-label="Agent detail" data-testid="agents-detail">
   {#if !app.open}
+    <!-- The bar stands while the registry loads, so only the message arrives with it. -->
+    <header class="ui-title-bar" aria-hidden="true" data-testid="agents-empty-toolbar"></header>
     {#if app.registry}
-      <header class="ui-title-bar" aria-hidden="true" data-testid="agents-empty-toolbar"></header>
       <ui-content-unavailable-view class="empty" layout="compact" heading-level="2" data-testid="agents-empty"
         {@attach attributes({ text: 'No Chat Open', image: agents().length ? 'bubble.left.and.bubble.right' : 'cube' })}
         secondary-text={agents().length ? 'Choose an agent from the list.' : 'Add a remote agent to get started.'}></ui-content-unavailable-view>
@@ -75,7 +82,19 @@
             {@attach attributes({ text: 'Start a Chat', image: 'bubble.left.and.bubble.right' })}
             secondary-text={`Ask ${agent.name} a question or describe a task. The chat is saved when you send the first message.`}></ui-content-unavailable-view>
         {:else}
-          <div class="empty" role="status"><ui-activity-indicator-view color="currentColor" aria-label="Loading the chat"></ui-activity-indicator-view></div>
+          <!-- While the chat loads: the person's message, the agent's name and the first lines of its reply as placeholders. -->
+          <div class="ui-workspace-scroll">
+            <div class="ui-chat ui-skeleton" aria-busy="true" data-testid="agents-chat-loading">
+              <p class="ui-visually-hidden" role="status">Loading the chat</p>
+              <p class="ui-chat-bubble" aria-hidden="true"><span class="ui-skeleton-text" style:--ui-skeleton-width="14em"></span></p>
+              <p class="ui-chat-author" aria-hidden="true">
+                <span class="ui-list-icon-tile ui-skeleton-tile"></span><span class="ui-skeleton-text" style:--ui-skeleton-width="8em"></span>
+              </p>
+              <div class="ui-chat-text" aria-hidden="true">
+                {#each [100, 92, 60] as width, index (index)}<span class="ui-skeleton-text" style:--ui-skeleton-width="{width}%"></span>{/each}
+              </div>
+            </div>
+          </div>
         {/if}
       {:else}
         <div class="ui-workspace-scroll" data-testid="agents-transcript">

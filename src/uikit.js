@@ -4,6 +4,7 @@ import 'uikit-lit/styles/fleet-toolbar';
 import 'uikit-lit/styles/fleet-workspace';
 import 'uikit-lit/styles/fleet-dialog';
 import 'uikit-lit/styles/fleet-chat';
+import 'uikit-lit/styles/fleet-skeleton';
 import '../node_modules/uikit-lit/dist/foundation/system-fonts.js';
 import '../node_modules/uikit-lit/dist/components/templates/window.js';
 import '../node_modules/uikit-lit/dist/components/atoms/image-view.js';
