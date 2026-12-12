@@ -279,8 +279,8 @@ def inspect_workspace_geometry(page, url, api):
     detail = control(page, 'detail')
     width = page.viewport_size['width']
     if width >= 700:
-        portrait = width >= 900 and page.viewport_size['height'] >= width
-        expected_width = min(320, max(238, width * .274)) if portrait else min(340, max(280, width * .34))
+        # The card's divider, 283 of 1032 (27.4 %), at every width and orientation, from 268 (980) to 377 (1376 landscape).
+        expected_width = min(377, max(268, width * .274))
         assert abs(sidebar.bounding_box()['width'] - expected_width) <= 1
         assert abs(detail.bounding_box()['x'] - expected_width) <= 1
         empty = control(page, 'empty')
@@ -326,6 +326,11 @@ def open_card_chat(page, url):
     expect(control(page, 'permission')).to_be_visible()
 
 
+# A control takes a tap 22 pt above and below its centre: a 44 pt hit area, however small it is drawn.
+HIT_44 = '''(el) => { const r = el.getBoundingClientRect(); const x = r.x + r.width / 2, y = r.y + r.height / 2;
+  return [y - 21.5, y + 21.5].every((at) => el.contains(document.elementFromPoint(x, at))); }'''
+
+
 def chat_card(page, url, api, *, artifacts=None, label=''):
     """The approved card's state from a provider that offers chat: transcript, plan, request, Working… and Stop."""
     page.goto(url, wait_until='networkidle')
@@ -350,6 +355,23 @@ def chat_card(page, url, api, *, artifacts=None, label=''):
     expect(control(page, 'option-allow_once')).to_have_class(re.compile('ui-action-button--prominent'))
     expect(control(page, 'option-allow_always')).to_have_attribute('data-tone', 'gray')
     expect(control(page, 'option-reject')).to_have_class(re.compile('ui-action-button--plain'))
+    # The card's sizes and colours: 13 pt steps, 15 pt card titles, 29 pt options with 13 pt labels on one row, each still
+    # 44 pt to touch; the request on its pale orange with a hairline; the done check in the 3:1 green (designs/002).
+    expect(control(plan, 'step-0').locator('> span')).to_have_css('font-size', '13px')
+    for card in (plan, request):
+        expect(card.locator('h3')).to_have_css('font-size', '15px')
+    options = [control(page, 'option-' + key) for key in ('allow_once', 'allow_always', 'reject')]
+    boxes = [option.bounding_box() for option in options]
+    assert all(box['height'] == 29 for box in boxes) and len({box['y'] for box in boxes}) == 1, boxes
+    for option in options:
+        expect(option).to_have_css('font-size', '13px')
+        assert option.evaluate(HIT_44), option
+    dark = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches")
+    wash, rim, done = (('rgb(57, 49, 43)', 'rgb(87, 66, 38)', 'rgb(48, 209, 88)') if dark else
+                       ('rgb(255, 245, 236)', 'rgb(255, 229, 206)', 'rgb(30, 162, 52)'))
+    expect(request).to_have_css('background-color', wash)
+    expect(request).to_have_css('border-top-color', rim)
+    expect(control(plan, 'step-0').locator('ui-image-view')).to_have_css('color', done)
     expect(control(page, 'working')).to_have_text('Working…')
     expect(control(page, 'stop')).to_have_accessible_name('Stop')
     message = control(page, 'message')
@@ -446,6 +468,7 @@ def run(browser, public, artifacts):
         ('large-tablet-placement', (1032, 1376), 'light', True, inspect_workspace_geometry),
         ('tablet-placement', (834, 1194), 'dark', True, inspect_workspace_geometry),
         ('phone-placement', (393, 852), 'light', True, inspect_workspace_geometry),
+        ('landscape-tablet-placement', (1376, 1032), 'light', True, inspect_workspace_geometry),
         ('desktop-web', (980, 680), 'light', False, browse),
         ('direct-registry', (1032, 1376), 'light', False, direct_registry),
         ('retry-registry', (402, 874), 'dark', True, retry_registry),
@@ -460,6 +483,7 @@ def run(browser, public, artifacts):
         ('minimum-dark', (360, 420), 'dark', True, browse),
         ('chat-card-ipad', (1032, 1376), 'light', True, chat_card, CapableRegistry),
         ('chat-card-phone-dark', (393, 852), 'dark', True, chat_card, CapableRegistry),
+        ('chat-card-minimum', (360, 740), 'light', True, chat_card, CapableRegistry),
         ('chat-permission', (1280, 800), 'light', False, answer_request, CapableRegistry),
         ('chat-stop-request', (834, 1194), 'light', True, stop_request, CapableRegistry),
         ('chat-stop-streaming', (980, 680), 'dark', False, stop_streaming, CapableRegistry),

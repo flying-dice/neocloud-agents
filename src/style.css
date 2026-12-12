@@ -1,11 +1,9 @@
 /* What the approved Agents card has of its own (neocloud-apps/design/2026-12-03-migration-review/08-agents.png), measured
    at 1032. The accent is the window's tint-color (App.svelte); the rest is the kit's, set through its hooks. */
 
-/* The card's divider: 283 of a 1032 portrait window (27.4 %), a third of a landscape or desktop window up to 340 */
-.ui-workspace { --ui-workspace-list-width: clamp(280px, 34vw, 340px); }
-@media (width >= 900px) and (orientation: portrait) {
-  .ui-workspace { --ui-workspace-list-width: clamp(238px, 27.4vw, 320px); }
-}
+/* The card's divider: 283 of a 1032 portrait window, 27.4 %, kept at every width and orientation (268 at 980, 377 at
+   a 1376 landscape iPad); never narrower than 268, never wider than 377 */
+.ui-workspace { --ui-workspace-list-width: clamp(268px, 27.4vw, 377px); }
 
 /* The iPad card's 60 pt bars and its transcript and composer 54 in from the reading pane; the phone keeps 52 and 16 */
 @media (width >= 700px) {
@@ -32,6 +30,20 @@
 .chats { margin-top: 22px; --ui-list-media-row-padding: 6px 10px; }
 .chats li + li { margin-top: 6px; }
 .no-chats { padding-block: 12px; text-align: center; }
+
+/* The transcript's cards as the card draws them: 13 pt plan steps, 15 pt card titles, 29 pt option capsules with 13 pt
+   labels 6 apart (each still 44 pt to touch), the request on its own pale orange with a hairline (a warm dark wash in
+   dark), and the done check in the green nearest the card's #34C759 that keeps 3:1 on the plan card (designs/002-done-check-green.md) */
+.ui-chat {
+  --ui-chat-step-font: var(--fleet-font-footnote);
+  --ui-chat-card-title-font: var(--fleet-font-subheadline-bold);
+  --ui-chat-action-height: 29px;
+  --ui-chat-action-font-size: 13px;
+  --ui-chat-action-line-height: 18px;
+  --ui-chat-action-gap: 6px;
+  --ui-chat-step-done: light-dark(#1ea234, #30d158);
+}
+.ui-chat-card[data-tone=orange] { --ui-chat-card-wash: light-dark(#fff5ec, #39312b); --ui-chat-card-wash-border: light-dark(#ffe5ce, #574226); }
 
 /* An empty, blank or loading reading pane: its message centred below the bar */
 .empty { margin: auto; }

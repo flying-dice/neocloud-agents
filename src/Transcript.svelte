@@ -23,13 +23,13 @@
     {:else if row.kind === 'plan'}
       <section class="ui-chat-card" aria-labelledby={'plan-' + row.id} data-testid="agents-plan">
         <h3 id={'plan-' + row.id} class="ui-chat-card-title">
-          <ui-image-view image="list.bullet.rectangle" point-size="17" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+          <ui-image-view image="list.bullet.rectangle" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>
           <span>{row.title || 'Plan'}</span>
         </h3>
         <ul class="ui-chat-steps">
           {#each row.steps as step, index (index)}
             <li data-state={step.state} data-testid={'agents-step-' + index}>
-              <ui-image-view image={glyph[step.state] || 'circle'} point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+              <ui-image-view image={glyph[step.state] || 'circle'} point-size="13" tint-color="currentColor" aria-hidden="true"></ui-image-view>
               <span>{step.text}<span class="ui-visually-hidden">, {stateName[step.state]}</span></span>
             </li>
           {/each}
@@ -38,7 +38,7 @@
     {:else if row.kind === 'permission'}
       <section class="ui-chat-card" data-tone="orange" aria-labelledby={'request-' + row.id} data-testid="agents-permission">
         <h3 id={'request-' + row.id} class="ui-chat-card-title">
-          <ui-image-view image="hand.raised.fill" point-size="17" tint-color="currentColor" aria-hidden="true"></ui-image-view>
+          <ui-image-view image="hand.raised.fill" point-size="15" tint-color="currentColor" aria-hidden="true"></ui-image-view>
           <span>Permission request</span>
         </h3>
         <p>{row.title}</p>
