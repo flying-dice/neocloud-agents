@@ -46,7 +46,7 @@
       </ul>
       <button id="agents-add" class="ui-toolbar-back add-agent" type="button" data-testid="agents-add"
         onclick={event => chooseType(event.currentTarget)}>
-        <ui-image-view image="plus.circle" point-size="20" aria-hidden="true"></ui-image-view><span>Add Agent</span>
+        <ui-image-view image="plus.circle" point-size="17" aria-hidden="true"></ui-image-view><span>Add Agent</span>
       </button>
       <section class="ui-section chats" aria-labelledby="chats-title">
         <h2 id="chats-title" class="ui-section-header">Chats</h2>

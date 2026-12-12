@@ -50,7 +50,6 @@ The current NeoCloud deployment supports remote metadata management and shows pr
 - [Approved OS 27 baseline and port verification](designs/approved.md)
 
 - [Agents window](designs/001-agents-window.md) (UI; Swift prototype in [prototype/Agents.swift](prototype/Agents.swift))
-- [The plan's done check: the card's green, darkened to 3:1](designs/002-done-check-green.md) (design note for the product owner)
 
 There is no API proposal: see [Agents has no agent-facing tools](decisions/001-no-agent-facing-tools.md).
 

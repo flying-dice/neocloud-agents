@@ -1,9 +1,9 @@
 /* What the approved Agents card has of its own (neocloud-apps/design/2026-12-03-migration-review/08-agents.png), measured
    at 1032. The accent is the window's tint-color (App.svelte); the rest is the kit's, set through its hooks. */
 
-/* The card's divider: 283 of a 1032 portrait window, 27.4 %, kept at every width and orientation (268 at 980, 377 at
-   a 1376 landscape iPad); never narrower than 268, never wider than 377 */
-.ui-workspace { --ui-workspace-list-width: clamp(268px, 27.4vw, 377px); }
+/* The card's divider: 283 of the 1032 portrait window, in proportion at every width (268.7 at 980, 351 at 1280, 377 at
+   a 1376 landscape iPad), with no cap (product owner, 13 December 2026) */
+.ui-workspace { --ui-workspace-list-width: calc(100vw * 283 / 1032); }
 
 /* The iPad card's 60 pt bars (the Kit's 56 puts the transcript 4 and the sidebar's rows 8 above the card), and its
    transcript and composer 54 in from the reading pane; the phone keeps the Kit's 52 and 16 */
@@ -11,9 +11,10 @@
   .ui-workspace { --ui-title-bar-height: 60px; --ui-chat-inset: 54px; }
 }
 
-/* Sidebar: rows 14 in on 34 pt tiles, 48 tall and 4 x 10 inside; Chats in Headline, its rows level with the agents' text */
+/* Sidebar: rows 14 in and 1 under the bar on 34 pt tiles, 48 tall and 4 x 10 inside; Chats in Headline, its rows level
+   with the agents' text */
 .sidebar {
-  --ui-sidebar-padding: 4px 14px 24px;
+  --ui-sidebar-padding: 1px 14px 24px;
   --ui-icon-tile-size: 34px;
   --ui-list-media-row-min-height: 48px;
   --ui-list-media-row-padding: 4px 10px;
@@ -24,17 +25,21 @@
 /* An agent row with its info button at the trailing edge */
 .agent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 
-/* Add Agent under the agents, its glyph on their tiles' axis */
-.add-agent { margin: 4px 0 0 18px; }
+/* Add Agent right under the agents, its 17 pt glyph centred 34 in from the pane and its label 53 in (10 from the glyph,
+   where the Kit's item puts it 4) */
+.add-agent { margin: 0 0 0 10px; }
+.add-agent > span { margin-inline-start: 4.5px; }
 
-/* Chats 22 below Add Agent, its rows 52 tall and 58 apart (the card's open chat); No Chats centred, as in the prototype */
-.chats { margin-top: 22px; --ui-list-media-row-padding: 6px 10px; }
+/* Chats 21 below Add Agent and its first row 3 under the heading; its rows 52 tall and 58 apart (the card's open chat);
+   No Chats centred, as in the prototype */
+.chats { margin-top: 21px; --ui-list-media-row-padding: 6px 10px; }
+.chats > .ui-list { margin-top: 3px; }
 .chats li + li { margin-top: 6px; }
 .no-chats { padding-block: 12px; text-align: center; }
 
 /* The transcript's cards as the card draws them: 13 pt plan steps, 15 pt card titles, 29 pt option capsules with 13 pt
    labels 6 apart (each still 44 pt to touch), the request on its own pale orange with a hairline (a warm dark wash in
-   dark), and the done check in the green nearest the card's #34C759 that keeps 3:1 on the plan card (designs/002-done-check-green.md) */
+   dark), and the done check in the card's own green, #34C759 (#30D158 in dark) */
 .ui-chat {
   --ui-chat-step-font: var(--fleet-font-footnote);
   --ui-chat-card-title-font: var(--fleet-font-subheadline-bold);
@@ -42,9 +47,12 @@
   --ui-chat-action-font-size: 13px;
   --ui-chat-action-line-height: 18px;
   --ui-chat-action-gap: 6px;
-  --ui-chat-step-done: light-dark(#1ea234, #30d158);
+  --ui-chat-step-done: light-dark(#34c759, #30d158);
 }
 .ui-chat-card[data-tone=orange] { --ui-chat-card-wash: light-dark(#fff5ec, #39312b); --ui-chat-card-wash-border: light-dark(#ffe5ce, #574226); }
+/* Always Allow: its gray capsule mixed over the request's wash, not over white, so it reads warm grey on the orange as the
+   card's #E1D9D4 does (#DCD6D3; in dark a warm #534D4B) */
+.ui-chat-card[data-tone=orange] .ui-action-button[data-tone=gray] { --ui-list-surface: var(--ui-chat-card-wash); }
 
 /* An empty, blank or loading reading pane: its message centred below the bar */
 .empty { margin: auto; }

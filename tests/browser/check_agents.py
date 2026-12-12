@@ -279,8 +279,8 @@ def inspect_workspace_geometry(page, url, api):
     detail = control(page, 'detail')
     width = page.viewport_size['width']
     if width >= 700:
-        # The card's divider, 283 of 1032 (27.4 %), at every width and orientation, from 268 (980) to 377 (1376 landscape).
-        expected_width = min(377, max(268, width * .274))
+        # The card's divider, 283 of 1032, in proportion at every width and orientation, with no cap (13 December ruling).
+        expected_width = width * 283 / 1032
         assert abs(sidebar.bounding_box()['width'] - expected_width) <= 1
         assert abs(detail.bounding_box()['x'] - expected_width) <= 1
         empty = control(page, 'empty')
@@ -356,7 +356,7 @@ def chat_card(page, url, api, *, artifacts=None, label=''):
     expect(control(page, 'option-allow_always')).to_have_attribute('data-tone', 'gray')
     expect(control(page, 'option-reject')).to_have_class(re.compile('ui-action-button--plain'))
     # The card's sizes and colours: 13 pt steps, 15 pt card titles, 29 pt options with 13 pt labels on one row, each still
-    # 44 pt to touch; the request on its pale orange with a hairline; the done check in the 3:1 green (designs/002).
+    # 44 pt to touch; the request on its pale orange with a hairline; the done check in the card's green, #34C759.
     expect(control(plan, 'step-0').locator('> span')).to_have_css('font-size', '13px')
     for card in (plan, request):
         expect(card.locator('h3')).to_have_css('font-size', '15px')
@@ -368,8 +368,11 @@ def chat_card(page, url, api, *, artifacts=None, label=''):
         assert option.evaluate(HIT_44), option
     dark = page.evaluate("matchMedia('(prefers-color-scheme: dark)').matches")
     wash, rim, done = (('rgb(57, 49, 43)', 'rgb(87, 66, 38)', 'rgb(48, 209, 88)') if dark else
-                       ('rgb(255, 245, 236)', 'rgb(255, 229, 206)', 'rgb(30, 162, 52)'))
+                       ('rgb(255, 245, 236)', 'rgb(255, 229, 206)', 'rgb(52, 199, 89)'))
     expect(request).to_have_css('background-color', wash)
+    # Always Allow's gray capsule is mixed over the request's wash (the card's warm #E1D9D4), not over white.
+    surface = control(page, 'option-allow_always').evaluate("e => getComputedStyle(e).getPropertyValue('--ui-list-surface').trim()")
+    assert surface == request.evaluate("e => getComputedStyle(e).getPropertyValue('--ui-chat-card-wash').trim()"), surface
     expect(request).to_have_css('border-top-color', rim)
     expect(control(plan, 'step-0').locator('ui-image-view')).to_have_css('color', done)
     expect(control(page, 'working')).to_have_text('Working…')
