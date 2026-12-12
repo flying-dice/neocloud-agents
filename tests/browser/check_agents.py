@@ -7,8 +7,8 @@ import re
 from playwright.sync_api import expect, sync_playwright
 
 from fixture import (
-    ENDPOINT, LEGACY_ENDPOINT, PROVIDERS, SECRET_FRAGMENT, UNICODE_ENDPOINT,
-    Registry, serve,
+    ENDPOINT, LEGACY_ENDPOINT, PROVIDERS, SECRET_FRAGMENT, SUMMARY, UNICODE_ENDPOINT,
+    CapableRegistry, Registry, serve,
 )
 
 
@@ -284,22 +284,19 @@ def inspect_workspace_geometry(page, url, api):
         assert abs(sidebar.bounding_box()['width'] - expected_width) <= 1
         assert abs(detail.bounding_box()['x'] - expected_width) <= 1
         empty = control(page, 'empty')
-        expect(empty).to_have_attribute('image', 'chats')
+        expect(empty).to_have_attribute('image', 'bubble.left.and.bubble.right')
         expect(empty).to_have_attribute('heading-level', '2')
         expect(empty).to_have_attribute('text', 'No Chat Open')
         expect(control(page, 'composer')).to_have_count(0)
+        # Desktop follows the iPad card: a 60 pt bar over the large title on both panes, 48 pt agent rows.
         sidebar_toolbar = control(page, 'sidebar-toolbar')
-        if width >= 900 and not portrait:
-            expect(sidebar_toolbar).to_be_visible()
-            header = control(page, 'title').bounding_box()
-            assert header['y'] == sidebar_toolbar.bounding_box()['height'] == 50
-            assert control(page, 'row-1').bounding_box()['height'] == 63
-            expect(control(page, 'no-chats')).to_have_css('text-align', 'center')
-        else:
-            expect(sidebar_toolbar).to_be_hidden()
-            expect(control(page, 'no-chats')).to_have_css('text-align', 'start')
+        expect(sidebar_toolbar).to_be_visible()
+        header = control(page, 'title').locator('..').bounding_box()
+        assert header['y'] == sidebar_toolbar.bounding_box()['height'] == 60, header
+        assert control(page, 'row-1').bounding_box()['height'] == 48
+        expect(control(page, 'no-chats')).to_have_css('text-align', 'center')
         toolbar = control(page, 'empty-toolbar').bounding_box()
-        assert toolbar['height'] == 50
+        assert toolbar['height'] == 60
         bounds = empty.bounding_box()
         detail_bounds = detail.bounding_box()
         for axis, size, start in (('x', 'width', toolbar['x']), ('y', 'height', toolbar['y'] + toolbar['height'])):
@@ -321,6 +318,127 @@ def inspect_workspace_geometry(page, url, api):
     assert_no_overflow(page)
 
 
+def open_card_chat(page, url):
+    page.goto(url, wait_until='networkidle')
+    chat = control(page, 'chat-1')
+    expect(chat).to_have_accessible_name('Review the release notes, Release reviewer, Now')
+    chat.click()
+    expect(control(page, 'permission')).to_be_visible()
+
+
+def chat_card(page, url, api, *, artifacts=None, label=''):
+    """The approved card's state from a provider that offers chat: transcript, plan, request, Working… and Stop."""
+    page.goto(url, wait_until='networkidle')
+    expect(control(page, 'chat-2')).to_have_accessible_name('Summarize the handbook, Docs assistant, Yesterday')
+    expect(control(page, 'chat-3')).to_have_accessible_name('Draft a project outline, Local helper, Monday')
+    expect(control(page, 'row-1')).to_have_accessible_name('Release reviewer, Container')
+    expect(control(page, 'row-2')).to_have_accessible_name('Docs assistant, Remote, wss://docs.example.test/acp')
+    expect(control(page, 'row-3')).to_have_accessible_name('Local helper, Program')
+    open_card_chat(page, url)
+    expect(control(page, 'detail-title')).to_have_text('Review the release notes')
+    expect(control(page, 'said')).to_have_text('You: Review the release notes before we share them.')
+    expect(control(page, 'author')).to_have_text('Release reviewer')
+    expect(control(page, 'reply')).to_contain_text('call out anything that needs a clearer explanation')
+    plan = control(page, 'plan')
+    expect(plan).to_have_accessible_name('Review plan')
+    for index, state in enumerate(('done', 'active', 'todo')):
+        expect(control(plan, f'step-{index}')).to_have_attribute('data-state', state)
+    request = control(page, 'permission')
+    expect(request).to_have_accessible_name('Permission request')
+    expect(request).to_contain_text('Read the release notes draft')
+    expect(request.get_by_role('region', name='Command')).to_have_text('docs/release-notes.md')
+    expect(control(page, 'option-allow_once')).to_have_class(re.compile('ui-action-button--prominent'))
+    expect(control(page, 'option-allow_always')).to_have_attribute('data-tone', 'gray')
+    expect(control(page, 'option-reject')).to_have_class(re.compile('ui-action-button--plain'))
+    expect(control(page, 'working')).to_have_text('Working…')
+    expect(control(page, 'stop')).to_have_accessible_name('Stop')
+    message = control(page, 'message')
+    expect(message).to_be_enabled()
+    expect(message).to_have_attribute('placeholder', 'Message Release reviewer')
+    expect(control(page, 'chat-unavailable')).to_have_count(0)
+    if page.viewport_size['width'] < 700:
+        expect(control(page, 'back')).to_be_visible()
+        expect(control(page, 'sidebar')).to_be_hidden()
+    else:
+        expect(control(page, 'chat-1')).to_have_attribute('aria-current', 'true')
+    assert_no_overflow(page)
+    assert not any(method == 'POST' for method, *_ in api.requests)
+    if artifacts:
+        page.evaluate('document.activeElement.blur()')
+        page.screenshot(path=artifacts / f'{label}.png')
+
+
+def answer_request(page, url, api):
+    """Allow Once replaces the buttons with the choice; the turn streams on to its end and Send returns."""
+    open_card_chat(page, url)
+    control(page, 'option-allow_once').click()
+    expect(control(page, 'permission-answer')).to_have_text('You chose Allow Once.')
+    expect(control(page, 'option-allow_once')).to_have_count(0)
+    expect(control(page, 'tools')).to_have_text('Read docs/release-notes.md')
+    expect(control(page, 'reply').last).to_have_text(SUMMARY, timeout=8000)
+    expect(control(page, 'working')).to_have_count(0)
+    expect(control(page, 'send')).to_have_accessible_name('Send')
+    for index in range(3):
+        expect(control(page, f'step-{index}')).to_have_attribute('data-state', 'done')
+    assert ('POST', '/api/chats/1/permissions/r1', {'option': 'allow_once'}, None) in api.requests
+
+
+def stop_request(page, url, api):
+    """Stop while a request waits: the request is marked stopped, a note ends the transcript and Send returns."""
+    open_card_chat(page, url)
+    control(page, 'stop').click()
+    expect(control(page, 'permission-answer')).to_have_text('Stopped before you answered.')
+    expect(control(page, 'note')).to_have_text('You stopped the agent.')
+    expect(control(page, 'working')).to_have_count(0)
+    expect(control(page, 'send')).to_be_focused()
+    expect(control(page, 'reply')).to_contain_text('call out anything')
+    assert ('POST', '/api/chats/1/cancel', None, None) in api.requests
+
+
+def stop_streaming(page, url, api):
+    """A reply arrives as it is written; Stop keeps what the agent said and ends with a note."""
+    page.goto(url, wait_until='networkidle')
+    control(page, 'chat-2').click()
+    expect(control(page, 'reply')).to_have_count(1)
+    message = control(page, 'message')
+    message.fill('Keep going through every chapter')
+    message.press('Enter')
+    expect(message).to_have_value('')
+    expect(control(page, 'said').last).to_contain_text('Keep going through every chapter')
+    expect(control(page, 'working')).to_be_visible()
+    expect(control(page, 'reply').last).to_contain_text('The draft is missing')
+    control(page, 'stop').click()
+    expect(control(page, 'note')).to_have_text('You stopped the agent.')
+    expect(control(page, 'working')).to_have_count(0)
+    expect(control(page, 'send')).to_be_visible()
+    kept = control(page, 'reply').last.text_content()
+    assert kept.startswith('The draft is missing') and len(kept) < len(SUMMARY) * 20, kept
+    assert ('POST', '/api/chats/2/cancel', None, None) in api.requests
+
+
+def start_chat(page, url, api):
+    """A tap opens a blank chat; a blank message is refused; the first message creates and names the chat."""
+    page.goto(url, wait_until='networkidle')
+    control(page, 'row-2').click()
+    expect(control(page, 'detail-title')).to_have_text('New chat')
+    expect(control(page, 'blank')).to_have_attribute('text', 'Start a Chat')
+    expect(control(page, 'row-2')).to_have_attribute('aria-current', 'true')
+    control(page, 'send').click()
+    expect(control(page, 'composer-error')).to_have_text('Write something first.')
+    assert not any(method == 'POST' for method, *_ in api.requests)
+    message = control(page, 'message')
+    message.fill('Outline the onboarding guide\nwith a section per team')
+    message.press('Enter')
+    expect(control(page, 'composer-error')).to_have_count(0)
+    expect(control(page, 'chat-4')).to_have_accessible_name('Outline the onboarding guide, Docs assistant, Now')
+    expect(control(page, 'chats').locator('button').first).to_have_id('chat-4')
+    expect(control(page, 'chat-4')).to_have_attribute('aria-current', 'true')
+    expect(control(page, 'detail-title')).to_have_text('Outline the onboarding guide')
+    expect(control(page, 'reply')).to_have_text('Done. I’ve read it and noted two changes.')
+    expect(control(page, 'send')).to_be_visible()
+    assert api.chats[4]['agent'] == 2
+
+
 def run(browser, public, artifacts):
     cases = [
         ('desktop-placement', (980, 680), 'light', False, inspect_workspace_geometry),
@@ -340,9 +458,15 @@ def run(browser, public, artifacts):
         ('phone-light', (402, 874), 'light', True, browse),
         ('phone-dark', (402, 874), 'dark', True, browse),
         ('minimum-dark', (360, 420), 'dark', True, browse),
+        ('chat-card-ipad', (1032, 1376), 'light', True, chat_card, CapableRegistry),
+        ('chat-card-phone-dark', (393, 852), 'dark', True, chat_card, CapableRegistry),
+        ('chat-permission', (1280, 800), 'light', False, answer_request, CapableRegistry),
+        ('chat-stop-request', (834, 1194), 'light', True, stop_request, CapableRegistry),
+        ('chat-stop-streaming', (980, 680), 'dark', False, stop_streaming, CapableRegistry),
+        ('chat-start', (1032, 1376), 'light', False, start_chat, CapableRegistry),
     ]
     failures = []
-    for label, (width, height), theme, touch, check in cases:
+    for label, (width, height), theme, touch, check, *provider in cases:
         context = browser.new_context(viewport=dict(width=width, height=height), color_scheme=theme, has_touch=touch)
         context.set_default_timeout(4000)
         page = context.new_page()
@@ -350,7 +474,7 @@ def run(browser, public, artifacts):
         page.on('pageerror', lambda error: errors.append(str(error)))
         page.on('response', lambda response: failed_assets.append(response.url)
                 if response.status >= 400 and '/api/' not in response.url else None)
-        api = Registry()
+        api = (provider or [Registry])[0]()
         try:
             with serve(public, api) as url:
                 origin = url.split('/apps/agents')[0]
@@ -370,6 +494,8 @@ def run(browser, public, artifacts):
                 context.route_web_socket('**/*', block_websocket)
                 if check is browse:
                     check(page, url + '/', api, wide=width >= 700, touch=touch, artifacts=artifacts, label=label)
+                elif check is chat_card:
+                    check(page, url + '/', api, artifacts=artifacts, label=label)
                 else:
                     check(page, url if check is direct_registry else url + '/', api)
             assert all(call[-1] is None for call in api.requests), 'Browser supplied an app credential'

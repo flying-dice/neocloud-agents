@@ -1,0 +1,37 @@
+/* What the approved Agents card has of its own (neocloud-apps/design/2026-12-03-migration-review/08-agents.png), measured
+   at 1032. The accent is the window's tint-color (App.svelte); the rest is the kit's, set through its hooks. */
+
+/* The card's divider: 283 of a 1032 portrait window (27.4 %), a third of a landscape or desktop window up to 340 */
+.ui-workspace { --ui-workspace-list-width: clamp(280px, 34vw, 340px); }
+@media (width >= 900px) and (orientation: portrait) {
+  .ui-workspace { --ui-workspace-list-width: clamp(238px, 27.4vw, 320px); }
+}
+
+/* The iPad card's 60 pt bars and its transcript and composer 54 in from the reading pane; the phone keeps 52 and 16 */
+@media (width >= 700px) {
+  .ui-workspace { --ui-title-bar-height: 60px; --ui-chat-inset: 54px; }
+}
+
+/* Sidebar: rows 14 in on 34 pt tiles, 48 tall and 4 x 10 inside; Chats in Headline, its rows level with the agents' text */
+.sidebar {
+  padding: 4px 14px 24px;
+  --ui-icon-tile-size: 34px;
+  --ui-list-media-row-min-height: 48px;
+  --ui-list-media-row-padding: 4px 10px;
+  --ui-section-header-font-size: 17px;
+  --ui-section-header-inset: 10px;
+}
+
+/* An agent row with its info button at the trailing edge */
+.agent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+
+/* Add Agent under the agents, its glyph on their tiles' axis */
+.add-agent { margin: 4px 0 0 18px; }
+
+/* Chats 22 below Add Agent, its rows 52 tall and 58 apart (the card's open chat); No Chats centred, as in the prototype */
+.chats { margin-top: 22px; --ui-list-media-row-padding: 6px 10px; }
+.chats li + li { margin-top: 6px; }
+.no-chats { padding-block: 12px; text-align: center; }
+
+/* An empty, blank or loading reading pane: its message centred below the bar */
+.empty { margin: auto; }
