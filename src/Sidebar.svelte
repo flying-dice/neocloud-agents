@@ -1,6 +1,5 @@
 <script>
   import { middle } from './truncate.js';
-  import IconTile from './IconTile.svelte';
   import { ago, kindOf, rowLabel, subtitle } from './agent.js';
   import { agentById, agents, app, chats, chooseAgent, chooseChat, chooseType, load, showInfo } from './agents.svelte.js';
 
@@ -13,7 +12,7 @@
   <header class="ui-title-bar">
     <h1 id="agents-title" class="ui-title-bar-title" data-testid="agents-title">Agents</h1>
   </header>
-  <div class="ui-workspace-scroll sidebar">
+  <div class="ui-workspace-scroll ui-sidebar-content sidebar">
     {#if !app.registry}
       <section class="ui-section registry-status" aria-labelledby="registry-status-title">
         <h2 id="registry-status-title" class="ui-section-header">{app.failed ? 'Agents unavailable' : 'Loading Agents'}</h2>
@@ -31,7 +30,7 @@
           <li class="agent">
             <button id={'agent-' + agent.id} class="ui-list-row ui-list-row--media" type="button" aria-label={rowLabel(agent)}
               aria-current={current(app.open?.agent === agent.id)} data-testid={'agents-row-' + agent.id} onclick={() => chooseAgent(agent.id)}>
-              <IconTile symbol={kindOf(agent).symbol} tone={kindOf(agent).tone} />
+              <ui-icon-tile image={kindOf(agent).symbol} data-tone={kindOf(agent).tone}></ui-icon-tile>
               <span class="ui-list-content">
                 <span class="ui-list-title">{agent.name}</span>
                 <span class="ui-list-footnote ui-list-secondary" aria-hidden="true"><span use:middle={subtitle(agent)}></span></span>

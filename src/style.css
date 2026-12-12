@@ -5,14 +5,15 @@
    a 1376 landscape iPad); never narrower than 268, never wider than 377 */
 .ui-workspace { --ui-workspace-list-width: clamp(268px, 27.4vw, 377px); }
 
-/* The iPad card's 60 pt bars and its transcript and composer 54 in from the reading pane; the phone keeps 52 and 16 */
+/* The iPad card's 60 pt bars (the Kit's 56 puts the transcript 4 and the sidebar's rows 8 above the card), and its
+   transcript and composer 54 in from the reading pane; the phone keeps the Kit's 52 and 16 */
 @media (width >= 700px) {
   .ui-workspace { --ui-title-bar-height: 60px; --ui-chat-inset: 54px; }
 }
 
 /* Sidebar: rows 14 in on 34 pt tiles, 48 tall and 4 x 10 inside; Chats in Headline, its rows level with the agents' text */
 .sidebar {
-  padding: 4px 14px 24px;
+  --ui-sidebar-padding: 4px 14px 24px;
   --ui-icon-tile-size: 34px;
   --ui-list-media-row-min-height: 48px;
   --ui-list-media-row-padding: 4px 10px;

@@ -1,5 +1,4 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import { KINDS, kindOf, source } from './agent.js';
   import {
     agentById, app, askRemove, canSave, cancelEditor, chats, closeConfirm, closeInfo, confirm, editAgent, editorErrors, write,
@@ -69,7 +68,7 @@
               <li>
                 <button class="ui-list-row ui-list-row--media" type="button" aria-label={KINDS[kind].title} disabled={kind !== 'remote'}
                   data-testid={'agents-kind-' + kind} onclick={() => editAgent()}>
-                  <IconTile symbol={KINDS[kind].symbol} tone={KINDS[kind].tone} />
+                  <ui-icon-tile image={KINDS[kind].symbol} data-tone={KINDS[kind].tone}></ui-icon-tile>
                   <span class="ui-list-content">
                     <span class="ui-list-title">{KINDS[kind].title}</span>
                     <span class="ui-list-subtitle ui-list-secondary">{kind === 'remote' ? 'Register a running agent’s WebSocket address.'

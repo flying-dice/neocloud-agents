@@ -1,5 +1,4 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import { answered, kindOf, optionStyle, rows, toolSummary } from './agent.js';
   import { answer } from './agents.svelte.js';
 
@@ -14,7 +13,7 @@
   {#each rows(chat.items) as row (row.id)}
     {#if row.kind === 'author'}
       <p class="ui-chat-author" data-testid="agents-author">
-        <IconTile symbol={kindOf(agent).symbol} tone={kindOf(agent).tone} size={15} /><span>{agent?.name || 'Removed agent'}</span>
+        <ui-icon-tile image={kindOf(agent).symbol} point-size="15" data-tone={kindOf(agent).tone}></ui-icon-tile><span>{agent?.name || 'Removed agent'}</span>
       </p>
     {:else if row.kind === 'user'}
       <p class="ui-chat-bubble" data-testid="agents-said"><span class="ui-visually-hidden">{'You: '}</span>{row.text}</p>

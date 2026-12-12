@@ -1,5 +1,4 @@
 <script>
-  import IconTile from './IconTile.svelte';
   import Transcript from './Transcript.svelte';
   import { kindOf, placeholder } from './agent.js';
   import {
@@ -50,7 +49,7 @@
       <!-- The real provider today: the registration and why it can't chat (story 020). -->
       <div class="ui-workspace-scroll">
         <div class="ui-chat">
-          <p class="ui-chat-author"><IconTile symbol={kindOf(agent).symbol} tone={kindOf(agent).tone} size={15} /><span>{agent.name}</span></p>
+          <p class="ui-chat-author"><ui-icon-tile image={kindOf(agent).symbol} point-size="15" data-tone={kindOf(agent).tone}></ui-icon-tile><span>{agent.name}</span></p>
           <section class="ui-chat-card" aria-labelledby="availability-title" data-testid="agents-chat-unavailable">
             <h3 id="availability-title" class="ui-chat-card-title">
               <ui-image-view image="info.circle" point-size="17" aria-hidden="true"></ui-image-view><span>Chat unavailable</span>
